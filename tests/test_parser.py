@@ -15,7 +15,7 @@ import yaml
 
 import pytest
 
-from build_site import person_search_text, recorded_alternate_surnames
+from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
 from parse_data import Person, direct_lines, format_date, load_family
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,11 +30,15 @@ def fixture_data():
     return yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
 
 
-def build_in_tmp(tmp_path, with_data=True, data=None):
+def build_in_tmp(tmp_path, with_data=True, data=None, content=None):
     """Полная сборка в копии репозитория; возвращает (exit_code, stderr, html)."""
     dst = tmp_path / "repo"
     shutil.copytree(REPO, dst, ignore=shutil.ignore_patterns(".git", "__pycache__"))
     (dst / "data").mkdir(exist_ok=True)
+    if content is not None:
+        (dst / "content" / "content.yaml").write_text(
+            yaml.safe_dump(content, allow_unicode=True), encoding="utf-8"
+        )
     if data is not None:
         (dst / "data" / "family.yaml").write_text(
             yaml.safe_dump(data, allow_unicode=True), encoding="utf-8"
@@ -102,11 +106,31 @@ def test_date_shape_and_hypothesis_status_are_independent():
     assert not approximate.is_hypothesis
 
 
-def test_glued_month_and_year_are_separated_only_for_display():
-    """Склейка разделяется пробелом без выбора между вариантами месяца."""
-    assert format_date("ма1919") == "ма 1919"
-    assert format_date("мар. 1919") == "мар. 1919"
+def test_glued_month_and_year_are_expanded_only_for_display():
+    """Склейка месяца и года становится полным названием месяца без смены даты."""
+    assert format_date("ма1919") == "март 1919"
+    assert format_date("мар. 1919") == "март 1919"
     assert format_date("ок. 1818") == "ок. 1818"
+
+
+@pytest.mark.parametrize(("stored", "expected"), [
+    ("25 марта 1960", "25 марта 1960"),
+    ("ноя. 1892", "ноябрь 1892"),
+    ("1919", "1919"),
+    ("ок. 25 февраля 1912", "ок. 25 февраля 1912"),
+    ("после 7 января 1956", "после 7 января 1956"),
+    ("до 1827", "до 1827"),
+    ("между 1814 и 1815", "между 1814 и 1815"),
+    ("зима 1961", "зима 1961"),
+])
+def test_date_display_preserves_supported_source_forms(stored, expected):
+    assert format_date(stored) == expected
+
+
+def test_birth_range_is_not_split_into_birth_and_death():
+    person = Person(id="range", birt="1810–1812", deceased=True)
+    assert person.public_years == "р. 1810–1812"
+    assert public_life_brief(person) == "р. 1810–1812"
 
 
 def test_search_uses_recorded_and_gendered_surname_forms():
@@ -205,6 +229,8 @@ def test_tree_controls_and_public_search_are_built_for_both_trees(tmp_path):
     for action in ("zoom-out", "zoom-in", "fit", "reset"):
         assert html.count(f'data-tree-action="{action}"') == 2
     assert 'data-tree="matyukhiny"' in html and 'data-tree="skiba"' in html
+    assert html.count("Поиск по персонам на этом древе") == 4
+    assert ">Люди<" not in html
     assert 'id="pedigree-t01"' in html and 'id="pedigree-skiba-t01"' in html
     assert 'data-years="р. 1971"' in html
     assert "touch-action:none" in html
@@ -279,7 +305,8 @@ def test_family_parts_keep_direct_links_and_replace_chronicle_page(tmp_path):
         assert f'id="{key}-gallery"' not in html
         assert f'<a class="active" href="#{key}-branches" aria-current="page">Ветви</a>' in html
         assert f'<a class="active" href="#{key}-tree" aria-current="page">Древо</a>' in html
-        assert f'<a href="#{key}-people">Люди</a>' in html
+        assert f'<a href="#{key}-people">Персоны</a>' in html
+        assert f'<a class="active" href="#{key}-people" aria-current="page">Персоны</a>' in html
         assert f'<a href="#{key}-sources">Документы</a>' in html
         assert f'<a href="#{key}-places">Места</a>' in html
         assert f'href="#{key}-branches">Родовые ветви</a>' not in html
@@ -287,12 +314,66 @@ def test_family_parts_keep_direct_links_and_replace_chronicle_page(tmp_path):
         assert f'href="#{key}-places">Географический указатель</a>' not in html
     assert "Значимые события" not in html
     assert "Связь семьи из ревизской сказки 1834 года" in html
-    assert "Две семьи Алексеевых не являются родственными." in html
+    assert "В семейном архиве представлены две ветви Алексеевых." in html
+    assert "Первая (Донбасс) относится к отцовской линии Надежды Скиба, вторая (Татария) — к материнской." in html
+    assert "Родственная связь между этими семьями не установлена." in html
+    assert "Географические обозначения используются исключительно для различения семейных ветвей и не подразумевают национальную принадлежность." in html
+    assert '<div class="label">ВАЖНО</div>' in html
+    assert "<h3>Алексеевы (Донбасс)</h3>" in html
+    assert "<h3>Захаровы-Алексеевы (Татария)</h3>" in html
+    assert "Скибы" not in html
+    for wording in ("татарская ветвь", "татарские Алексеевы", "Алексеевы донбасские", "самостоятельный род"):
+        assert wording not in html
     assert "Архивные направления" not in html
     assert "Родина Надежды Астафьевой" not in html
     assert "Здесь родились Григорий Скиба" not in html
     assert "В записи прямой линии указаны" not in html
     assert 'id="page2"' in html and 'id="page3"' in html
+
+
+def test_empty_photo_archive_has_no_public_sections_or_menu(tmp_path):
+    code, log, html = build_in_tmp(tmp_path)
+    assert code == 0, log
+    assert ">Фото</a>" not in html
+    assert 'id="page-matyukhiny-gallery"' not in html
+    assert 'id="page-skiba-gallery"' not in html
+    assert 'data-person-photo-slot hidden' in html
+
+
+def test_shared_photo_supports_sections_people_and_portraits(tmp_path):
+    content = yaml.safe_load((REPO / "content" / "content.yaml").read_text(encoding="utf-8"))
+    content["photo_archive"]["items"] = [{
+        "id": "shared-photo",
+        "src": "assets/fixture-photo.jpg",
+        "alt": "Вымышленная семейная фотография",
+        "caption": "Синтетический снимок",
+        "date": "ма1919",
+        "place": "Тестовое место",
+        "people": ["t01", "t02"],
+        "portrait_for": ["t01", "t02"],
+        "details": "Дополнительное описание фикстуры",
+    }]
+    for section in content["sections"].values():
+        section["gallery"]["photos"] = ["shared-photo"]
+
+    code, log, html = build_in_tmp(tmp_path, content=content)
+    assert code == 0, log
+    for key in ("matyukhiny", "skiba"):
+        assert f'id="page-{key}-gallery"' in html
+        assert f'id="{key}-gallery"' in html
+        assert f'href="#{key}-gallery">Фото</a>' in html
+        assert f'id="photo-{key}-shared-photo"' in html
+        assert f'id="{key}-sources"' in html
+    assert html.count('src="assets/fixture-photo.jpg"') == 4
+    assert "Синтетический снимок" in html
+    assert "март 1919" in html and "ма1919" not in html
+    assert "Тестовое место" in html
+    assert "Дополнительное описание фикстуры" in html
+    assert "Связанные персоны:" in html
+    for pid in ("t01", "t02"):
+        card = html.split(f'id="person-{pid}"', 1)[1].split("</article>", 1)[0]
+        assert 'src="assets/fixture-photo.jpg"' in card
+        assert 'data-person-photo-slot hidden' not in card
 
 
 def test_person_card_id_and_collateral_sibling(tmp_path):
@@ -433,11 +514,14 @@ def test_public_search_index_links_cards_and_keeps_private_fields_out(tmp_path):
     assert "color-scheme:light" in css
     assert "applyTreeScale(view, 1)" in html
     assert 'fill="#F8F9FB"' not in html
-    assert 'fill="#F2F1F6"' in html
-    assert 'fill="#B8BCC9"' in html
+    assert 'fill="#F0EFF3"' in html
+    assert 'fill="#B8B8C0"' in html
+    assert 'fill="#C9B4F2"' in html
+    assert 'fill="#EFF1F4"' in html
+    assert '<text class="t2" fill="#22252B"' in html
     assert ".pedigree .bx.me .fr,.pedigree .bx.selected .fr" in css
     assert ".pedigree .bx.search-hit .fr" in css
-    assert "#AFA4D4" in css and "#E2D9FF" in css
+    assert "#C9B4F2" in css and "#DCCAFF" in css
 
 
 def test_search_script_is_inlined_with_shared_results_helper(tmp_path):
@@ -499,9 +583,30 @@ def test_nav_global_search_one_row_per_person_and_dual_tree_markup(tmp_path):
     assert "Весь архив" not in nav_html
     assert "nav-search" in nav_html
     assert nav_html.count('hidden') >= 1
+    assert 'data-show-in-tree="Показать в древе"' in nav_html
+    assert "function archiveSectionLabel(" in html
+    assert "titles.length > 1 ? 'Разделы архива: ' : 'Раздел архива: '" in html
+    assert "titles.join(', ')" in html
+    assert "person.trees.length === 1 ? showInTreeLabel : showInTreeLabel + ' · ' + tree.title" in html
     css = (REPO / "assets" / "site.css").read_text(encoding="utf-8")
     assert ".search-result-nav" in css
     assert "flex-direction:column" in css.split(".search-result-nav", 1)[1].split("}", 1)[0]
+
+
+def test_tree_detail_levels_hide_dates_before_given_names(tmp_path):
+    code, log, html = build_in_tmp(tmp_path)
+    assert code == 0, log
+    assert "function treeDetailLevel(scale)" in html
+    assert "if (scale < 0.18) return 'compact';" in html
+    assert "if (scale < 0.55) return 'names';" in html
+    assert "treeDetailLevel(next)" in html
+    css = (REPO / "assets" / "site.css").read_text(encoding="utf-8")
+    names_rules = css.split('.treewrap[data-detail="names"]', 1)[1].split(".legend", 1)[0]
+    assert '.pedigree .t3' in names_rules
+    assert '.pedigree .bdg' in names_rules
+    compact_rules = css.split('.treewrap[data-detail="compact"]', 1)[1].split(".legend", 1)[0]
+    assert '.pedigree .t2' in compact_rules
+    assert '.pedigree .t3' in compact_rules
 
 
 def test_build_fails_cleanly_without_data(tmp_path):

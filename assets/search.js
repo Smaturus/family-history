@@ -58,6 +58,11 @@ function placementFor(person, preferredTree) {
   return trees.length ? trees[0] : null;
 }
 
+function archiveSectionLabel(sections) {
+  var titles = (sections || []).map(function(section) { return section.title; });
+  return (titles.length > 1 ? 'Разделы архива: ' : 'Раздел архива: ') + titles.join(', ');
+}
+
 function appendResultText(parent, person, showSection) {
   var nameEl = document.createElement('span');
   nameEl.className = 'result-name';
@@ -72,7 +77,7 @@ function appendResultText(parent, person, showSection) {
   if (showSection && person.sections && person.sections.length) {
     var sectionEl = document.createElement('span');
     sectionEl.className = 'result-section';
-    sectionEl.textContent = person.sections.map(function(section) { return section.title; }).join(' · ');
+    sectionEl.textContent = archiveSectionLabel(person.sections);
     parent.appendChild(sectionEl);
   }
 }
@@ -152,6 +157,7 @@ function renderNavResults(search) {
   var input = search.querySelector('input');
   var matches = matchPeople(input.value, 'all', '');
   var inTreeLabel = search.getAttribute('data-in-tree') || '';
+  var showInTreeLabel = search.getAttribute('data-show-in-tree') || inTreeLabel;
   presentSearchMatches(search, matches, search.getAttribute('data-no-results') || '', function(results, people) {
     people.forEach(function(person) {
       var row = document.createElement('div');
@@ -172,7 +178,7 @@ function renderNavResults(search) {
           treeLink.href = '#' + tree.key + '-tree';
           treeLink.setAttribute('data-show-tree', tree.key);
           treeLink.setAttribute('data-card-id', tree.card);
-          treeLink.textContent = inTreeLabel + ' · ' + tree.title;
+          treeLink.textContent = person.trees.length === 1 ? showInTreeLabel : showInTreeLabel + ' · ' + tree.title;
           treeLink.addEventListener('click', function() { closeNavSearchAfterAction(search); });
           actions.appendChild(treeLink);
         });

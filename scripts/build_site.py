@@ -280,7 +280,7 @@ def validate_content(content: Any) -> None:
     require_keys(
         content,
         "root",
-        ["meta", "hero", "about", "archive", "archive_search", "sections", "tree", "footer"],
+        ["meta", "hero", "about", "archive", "archive_search", "photo_archive", "sections", "tree", "footer"],
     )
 
     meta = require_mapping(content["meta"], "meta")
@@ -334,6 +334,26 @@ def validate_content(content: Any) -> None:
         "close",
     ):
         require_str(archive_search[key], f"archive_search.{key}")
+
+    photo_archive = require_mapping(content["photo_archive"], "photo_archive")
+    photo_items = require_list(photo_archive.get("items"), "photo_archive.items")
+    photo_ids: set[str] = set()
+    for index, photo in enumerate(photo_items):
+        photo_path = f"photo_archive.items[{index}]"
+        photo = require_mapping(photo, photo_path)
+        require_keys(photo, photo_path, ["id", "src", "alt", "caption"])
+        for key in ("id", "src", "alt", "caption"):
+            require_str(photo[key], f"{photo_path}.{key}")
+        if photo["id"] in photo_ids:
+            raise ValueError(f"Duplicate photo id in content/content.yaml: {photo['id']}")
+        photo_ids.add(photo["id"])
+        for key in ("date", "place", "details"):
+            if key in photo:
+                require_str(photo[key], f"{photo_path}.{key}")
+        for key in ("people", "portrait_for"):
+            if key in photo:
+                for person_id in require_list(photo[key], f"{photo_path}.{key}"):
+                    require_str(person_id, f"{photo_path}.{key}[]")
 
     sections = require_mapping(content["sections"], "sections")
     require_keys(sections, "sections", ["matyukhiny", "skiba"])
@@ -440,12 +460,11 @@ def validate_content(content: Any) -> None:
         require_keys(gallery, f"{path}.gallery", ["title", "photos"])
         require_str(gallery["title"], f"{path}.gallery.title")
         photos = require_list(gallery["photos"], f"{path}.gallery.photos")
-        for index, photo in enumerate(photos):
+        for index, photo_id in enumerate(photos):
             photo_path = f"{path}.gallery.photos[{index}]"
-            photo = require_mapping(photo, photo_path)
-            require_keys(photo, photo_path, ["src", "alt"])
-            require_str(photo["src"], f"{photo_path}.src")
-            require_str(photo["alt"], f"{photo_path}.alt")
+            require_str(photo_id, photo_path)
+            if photo_id not in photo_ids:
+                raise ValueError(f"Unknown photo id in content/content.yaml at {photo_path}: {photo_id}")
 
     if "person_biographies" in content:
         biographies = require_mapping(content["person_biographies"], "person_biographies")
@@ -668,9 +687,9 @@ def render_badge(x: float, cy: float, status: str, labels: dict[str, str]) -> st
         return ""
     width = STATUS_BADGE_W[status]
     if status == "hyp":
-        bg_fill, text_fill = "rgba(175,164,212,.16)", "#C9BFE8"
+        bg_fill, text_fill = "rgba(201,180,242,.16)", "#C9B4F2"
     else:
-        bg_fill, text_fill = "#24262D", "#F2F1F6"
+        bg_fill, text_fill = "#24262D", "#F0EFF3"
     return (
         f'<rect class="bg" fill="{bg_fill}" x="{x + 12}" y="{cy + 18:.1f}" width="{width}" '
         f'height="{BADGE_H}" rx="{BADGE_H / 2}"/>'
@@ -737,10 +756,10 @@ def _box_paint(classes: list[str]) -> tuple[str, str]:
     leaving text on a face with insufficient contrast.
     """
     fill = "#292733" if "me" in classes or "selected" in classes else "#24262D"
-    if "me" in classes or "selected" in classes:
-        stroke = "#AFA4D4"
-    elif "hyp" in classes:
-        stroke = "#AFA4D4"
+    if "selected" in classes:
+        stroke = "#DCCAFF"
+    elif "me" in classes or "hyp" in classes:
+        stroke = "#C9B4F2"
     elif "ok" in classes:
         stroke = "#7E8998"
     else:
@@ -779,9 +798,9 @@ def render_person_box(
         f'aria-label="Открыть карточку: {esc(person.display_name)}, {esc(person.public_years)}">'
         f'<rect class="fr" fill="{fill}" stroke="{stroke}" x="{x}" y="{cy - BOX_H / 2:.1f}" '
         f'width="{BOX_W}" height="{BOX_H}" rx="10"/>'
-        f'<text class="t1" fill="#F2F1F6" x="{x + 12}" y="{cy - 22:.1f}">{esc(surname)}</text>'
-        f'<text class="t2" fill="#F2F1F6" x="{x + 12}" y="{cy - 5:.1f}">{esc(given)}</text>'
-        f'<text class="t3" fill="#B8BCC9" x="{x + 12}" y="{cy + 13:.1f}">{esc(years)}</text>'
+        f'<text class="t1" fill="#F0EFF3" x="{x + 12}" y="{cy - 22:.1f}">{esc(surname)}</text>'
+        f'<text class="t2" fill="#F0EFF3" x="{x + 12}" y="{cy - 5:.1f}">{esc(given)}</text>'
+        f'<text class="t3" fill="#B8B8C0" x="{x + 12}" y="{cy + 13:.1f}">{esc(years)}</text>'
         f'{render_badge(x, cy, status, labels)}</a>'
     )
 
@@ -792,10 +811,10 @@ def render_box(node: TreeNode, labels: dict[str, str], id_prefix: str) -> str:
     if node.is_missing:
         return (
             f'<g class="bx q">'
-            f'<rect class="fr" fill="none" stroke="#697180" x="{x}" y="{node.y - BOX_H / 2:.1f}" '
+            f'<rect class="fr" fill="#EFF1F4" stroke="#697180" x="{x}" y="{node.y - BOX_H / 2:.1f}" '
             f'width="{BOX_W}" height="{BOX_H}" rx="10"/>'
-            f'<text class="t1" fill="#697180" x="{x + 12}" y="{node.y - 22:.1f}">—</text>'
-            f'<text class="t2" fill="#697180" x="{x + 12}" y="{node.y - 5:.1f}">{esc(node.placeholder)}</text>'
+            f'<text class="t1" fill="#22252B" x="{x + 12}" y="{node.y - 22:.1f}">—</text>'
+            f'<text class="t2" fill="#22252B" x="{x + 12}" y="{node.y - 5:.1f}">{esc(node.placeholder)}</text>'
             f'{render_badge(x, node.y, "q", labels)}</g>'
         )
 
@@ -893,13 +912,13 @@ def branch_card(
     link_label: str = "",
 ) -> str:
     body = paragraphs_html(branch["paragraphs"])
+    basis = f'<div class="basis">{esc(branch["basis"])}</div>' if branch["basis"] else ""
     link = ""
     if tree_href:
         link = f'<a class="branch-link" href="{esc(tree_href)}">{esc(link_label)}</a>'
     return (
         f'<article class="card"><div class="tag">{esc(branch["tag"])}</div>'
-        f'<h3>{esc(branch["title"])}</h3>'
-        f'<div class="basis">{esc(branch["basis"])}</div>{body}{link}</article>'
+        f'<h3>{esc(branch["title"])}</h3>{basis}{body}{link}</article>'
     )
 
 
@@ -1964,7 +1983,7 @@ def render_nav(
       <div class="nav-links">{"".join(items)}</div>
       <button type="button" class="nav-search-toggle" data-nav-search-toggle aria-expanded="false" aria-controls="nav-search-panel" aria-label="{esc(search["open"])}"><svg class="nav-search-icon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12.5 12.5L17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
     </div>
-    <div class="nav-search" id="nav-search-panel" data-person-search data-no-results="{esc(search["no_results"])}" data-in-tree="{esc(search["in_tree"])}" hidden>
+    <div class="nav-search" id="nav-search-panel" data-person-search data-no-results="{esc(search["no_results"])}" data-in-tree="{esc(search["in_tree"])}" data-show-in-tree="{esc(search["show_in_tree"])}" hidden>
       <label class="sr-only" for="archive-search">{esc(search["label"])}</label>
       <div class="search-fields">
         <input id="archive-search" type="search" placeholder="{esc(search["placeholder"])}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="archive-results">
@@ -2508,6 +2527,20 @@ def render_tree_actions(
     return f'<p class="person-actions">{"".join(links)}</p>'
 
 
+def render_person_photo_figures(photos: list[dict[str, Any]]) -> str:
+    figures = []
+    for photo in photos:
+        date = (
+            f'<span>{esc(format_date(photo["date"]))}</span>'
+            if photo.get("date") else ""
+        )
+        figures.append(
+            f'<figure><img src="{esc(photo["src"])}" alt="{esc(photo["alt"])}" loading="lazy">'
+            f'<figcaption>{esc(photo["caption"])}{date}</figcaption></figure>'
+        )
+    return "".join(figures)
+
+
 def render_person_card(
     person: Person,
     people: dict[str, Person],
@@ -2517,14 +2550,16 @@ def render_person_card(
     tree_cards: dict[str, dict[str, str]],
     published: set[str],
     place_facts: list[tuple[str, str]],
+    photos: list[dict[str, Any]],
+    portrait: dict[str, Any] | None,
 ) -> str:
     """One person card addressed by the existing person id.
 
-    Photos and memories are not rendered. ``note`` is an imported line that
-    already contains an exact date and a technical mark, including for living
-    people, so it is not a public biography or research comment. ``source``
-    on the record is the technical mark ``import``, not a citation.
-    Empty rows are omitted; no biography is composed from the links.
+    ``note`` is an imported line that already contains an exact date and a
+    technical mark, including for living people, so it is not a public
+    biography or research comment. ``source`` on the record is the technical
+    mark ``import``, not a citation. Empty rows are omitted; no biography is
+    composed from the links.
     """
     back_links = []
     for index, (section_key, title) in enumerate(section_links):
@@ -2552,7 +2587,10 @@ def render_person_card(
         editorial_facts.append(_render_fact(label, esc(place)))
     spouse_ids = [pid for pid in _spouse_ids(person, families) if pid in people]
     spouse_label = "Супруг" if len(spouse_ids) == 1 else "Супруги"
+    photo_figures = render_person_photo_figures(photos)
+    photo_facts = _render_fact("Фото", f'<div class="person-photos">{photo_figures}</div>' if photo_figures else "")
     facts = "".join((
+        photo_facts,
         _render_fact("Другие записанные фамилии", esc(", ".join(recorded_alternate_surnames(person)))),
         _render_fact("Статус", esc(content["tree"]["status"]["hyp"]) if person.is_hypothesis else ""),
         _render_fact("Место рождения", esc(public_birth_place(person))),
@@ -2580,11 +2618,18 @@ def render_person_card(
     )
     life = public_life_brief(person)
     life_html = f'<p class="person-life">{esc(life)}</p>' if life else ""
+    photo_slot = '<div class="person-photo-slot" data-person-photo-slot hidden></div>'
+    if portrait:
+        photo_slot = (
+            '<div class="person-photo-slot" data-person-photo-slot>'
+            f'<img src="{esc(portrait["src"])}" alt="{esc(portrait["alt"])}" loading="lazy">'
+            '</div>'
+        )
     return (
         f'<article class="person-card" id="person-{esc(person.id)}" '
         f'data-person-id="{esc(person.id)}"><div class="wrap"><div class="person-sheet">'
         f'<div class="person-back">{back}</div>'
-        f'<div class="person-heading"><div class="person-photo-slot" data-person-photo-slot hidden></div>'
+        f'<div class="person-heading">{photo_slot}'
         f'<div><h1>{esc(person.display_name)}</h1>{life_html}</div></div>'
         f'{facts_html}{actions}</div></div></article>\n'
     )
@@ -2600,8 +2645,16 @@ def render_person_cards_page(
     """One adaptive sheet per published person, addressed by person id."""
     published = set(membership)
     place_facts = editorial_place_facts(content, published)
+    photo_registry = published_photo_registry(content)
     cards = []
     for pid in sorted(membership, key=lambda item: _person_sort_key(item, people)):
+        associated = [
+            photo for photo in photo_registry.values() if pid in photo.get("people", [])
+        ]
+        portrait = next(
+            (photo for photo in associated if pid in photo.get("portrait_for", [])),
+            None,
+        )
         cards.append(
             render_person_card(
                 people[pid],
@@ -2612,6 +2665,8 @@ def render_person_cards_page(
                 tree_cards,
                 published,
                 place_facts.get(pid, []),
+                [photo for photo in associated if photo is not portrait],
+                portrait,
             )
         )
     return f'<div class="page" id="page-persons">\n{"".join(cards)}</div>\n\n'
@@ -2663,6 +2718,29 @@ def render_person_index(records: list[dict[str, Any]]) -> str:
     return f'<script type="application/json" id="person-index">{payload}</script>\n'
 
 
+def published_photo_registry(content: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    referenced = {
+        photo_id
+        for section in content["sections"].values()
+        for photo_id in section["gallery"]["photos"]
+    }
+    return {
+        photo["id"]: photo
+        for photo in content["photo_archive"]["items"]
+        if photo["id"] in referenced
+    }
+
+
+def validate_photo_references(content: dict[str, Any], published: set[str]) -> None:
+    for photo in published_photo_registry(content).values():
+        for key in ("people", "portrait_for"):
+            for person_id in photo.get(key, []):
+                if person_id not in published:
+                    raise ValueError(
+                        f"Photo {photo['id']} references unpublished person {person_id}"
+                    )
+
+
 def render_family_people(section_key: str, listed: list[Person]) -> str:
     """Name index for one section. Each item opens that person's stable card."""
     items = []
@@ -2692,7 +2770,7 @@ def render_part_page(
     inner: str,
     active_part: str,
 ) -> str:
-    """One semantic part of a family section, with the same five-way navigation."""
+    """One semantic part of a family section, with shared family navigation."""
     if not inner:
         return ""
     return (
@@ -2746,11 +2824,11 @@ def render_section_nav(
     section: dict[str, Any],
     active_target: str = "",
 ) -> str:
-    """Compact links to the five semantic parts, with the current part marked."""
+    """Compact links to semantic parts; photo navigation appears only with materials."""
     links = [
         (f"#{section_key}-branches", "Ветви"),
         (f"#{section_key}-tree", "Древо"),
-        (f"#{section_key}-people", "Люди"),
+        (f"#{section_key}-people", "Персоны"),
         (f"#{section_key}-sources", "Документы"),
         (f"#{section_key}-places", "Места"),
     ]
@@ -2890,18 +2968,40 @@ def render_family_chronicle(section_key: str, chronicle: dict[str, Any]) -> str:
 """
 
 
-def render_family_gallery(section_key: str, gallery: dict[str, Any]) -> str:
-    """Reserve gallery support without publishing an empty section or navigation item."""
+def render_family_gallery(
+    section_key: str,
+    gallery: dict[str, Any],
+    photo_registry: dict[str, dict[str, Any]],
+    people: dict[str, Person],
+    published: set[str],
+) -> str:
+    """Publish referenced photos; an empty list creates neither content nor navigation."""
     if not gallery["photos"]:
         return ""
     figures = []
-    for photo in gallery["photos"]:
-        caption = " · ".join(
-            esc(value) for value in (photo.get("date", ""), photo.get("caption", "")) if value
+    for photo_id in gallery["photos"]:
+        photo = photo_registry[photo_id]
+        meta = " · ".join(
+            esc(value) for value in (
+                format_date(photo.get("date", "")),
+                photo.get("place", ""),
+            ) if value
+        )
+        meta_html = f'<span class="photo-meta">{meta}</span>' if meta else ""
+        details_html = (
+            f'<span class="photo-details">{esc(photo["details"])}</span>'
+            if photo.get("details") else ""
+        )
+        related = _render_related_links(photo.get("people", []), people, published)
+        related_html = (
+            f'<span class="photo-related"><b>Связанные персоны:</b> {related}</span>'
+            if related else ""
         )
         figures.append(
-            f'<figure><img src="{esc(photo["src"])}" alt="{esc(photo["alt"])}" loading="lazy">'
-            f'<figcaption>{caption}</figcaption></figure>'
+            f'<figure id="photo-{esc(section_key)}-{esc(photo_id)}">'
+            f'<img src="{esc(photo["src"])}" alt="{esc(photo["alt"])}" loading="lazy">'
+            f'<figcaption><b>{esc(photo["caption"])}</b>{meta_html}{details_html}{related_html}'
+            '</figcaption></figure>'
         )
     return f"""<section class="alt" id="{esc(section_key)}-gallery">
   <div class="wrap">
@@ -3067,13 +3167,19 @@ function syncOverHero() {
   document.body.classList.toggle('over-hero', rect.bottom > cachedNavH + 8);
 }
 
+function treeDetailLevel(scale) {
+  if (scale < 0.18) return 'compact';
+  if (scale < 0.55) return 'names';
+  return 'full';
+}
+
 function applyTreeScale(view, requested) {
   var next = Math.max(0.05, Math.min(4, requested));
   view.scale = next;
   view.svg.style.width = (view.baseWidth * next) + 'px';
   view.svg.style.height = (view.baseHeight * next) + 'px';
   view.wrap.setAttribute('data-scale', next.toFixed(3));
-  view.wrap.setAttribute('data-detail', next < 0.45 ? 'compact' : 'full');
+  view.wrap.setAttribute('data-detail', treeDetailLevel(next));
   var output = document.querySelector('[data-controls-tree="' + view.key + '"] [data-zoom-value]');
   if (output) output.textContent = Math.round(next * 100) + '%';
 }
@@ -3501,6 +3607,7 @@ def build_html(
     content: dict[str, Any],
 ) -> str:
     family = resolve_family_context(people, families, meta["root"])
+    photo_registry = published_photo_registry(content)
     css = CSS.read_text(encoding="utf-8") if CSS.exists() else ""
     parts = [
         render_document_start(content["meta"], css),
@@ -3518,6 +3625,8 @@ def build_html(
     for section_key, section in content["sections"].items():
         for pid in section_ids[section_key]:
             membership.setdefault(pid, []).append((section_key, section["title"]))
+
+    validate_photo_references(content, set(membership))
 
     for section_key, section in content["sections"].items():
         listed = [
@@ -3557,7 +3666,13 @@ def build_html(
             ),
             "places",
         ))
-        gallery = render_family_gallery(section_key, section["gallery"])
+        gallery = render_family_gallery(
+            section_key,
+            section["gallery"],
+            photo_registry,
+            people,
+            section_ids[section_key],
+        )
         if gallery:
             parts.append(render_part_page(
                 f"page-{section_key}-gallery",

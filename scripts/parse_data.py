@@ -98,9 +98,36 @@ def canonical_place(place: str) -> str:
     return PLACE_CANONICAL.get(place.casefold(), place)
 
 
+MONTH_YEAR_ABBREVIATIONS = {
+    "янв": "январь",
+    "фев": "февраль",
+    "мар": "март",
+    "апр": "апрель",
+    # The source record keeps «мар. 1919» as the recorded reading of «ма1919».
+    "ма": "март",
+    "июн": "июнь",
+    "июл": "июль",
+    "авг": "август",
+    "сен": "сентябрь",
+    "сент": "сентябрь",
+    "окт": "октябрь",
+    "ноя": "ноябрь",
+    "нояб": "ноябрь",
+    "дек": "декабрь",
+}
+MONTH_YEAR_ABBREVIATION_RE = re.compile(
+    r"(?<![а-яё])(" + "|".join(sorted(MONTH_YEAR_ABBREVIATIONS, key=len, reverse=True)) + r")\.?\s*(?=\d{4}\b)",
+    re.IGNORECASE,
+)
+
+
 def format_date(value: str) -> str:
-    """Keep the stored wording, separating a glued month abbreviation and year."""
-    value = (value or "").strip()
+    """Expand month-year abbreviations without changing the stored date's meaning."""
+    value = re.sub(r"\s+", " ", (value or "").strip())
+    value = MONTH_YEAR_ABBREVIATION_RE.sub(
+        lambda match: MONTH_YEAR_ABBREVIATIONS[match.group(1).casefold()] + " ",
+        value,
+    )
     return re.sub(r"(?<=[а-яё])(?=\d{4}\b)", " ", value, flags=re.IGNORECASE)
 
 
