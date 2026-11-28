@@ -3,6 +3,9 @@
 /data/
 __pycache__/
 *.pyc
+# Тестовые временные каталоги pytest (tmp_path/basetemp) не публикуются.
+.pytest_cache/
+pytest-of-*/
 .Python
 .venv/
 venv/

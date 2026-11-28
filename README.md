@@ -48,6 +48,19 @@ python -m pytest tests/ -q
 3. В `people` перечислить id персон, в карточках которых нужен снимок. Для портрета дополнительно указать id в `portrait_for` (и обязательно в `people`). Пустые списки галерей не создают разделов и заглушек.
 4. Перед первой публикацией фотографий авторы добавляют `assets/photos/` в allowlist `.github/workflows/pages.yml`. Публиковать следует только материалы, разрешённые для открытого доступа.
 
+## Разработка генератора
+
+Генератор собран из тонкого оркестратора `scripts/build_site.py` и доменных модулей `scripts/build_*.py` (`build_common`, `build_content_validation`, `build_trees`, `build_hero`, `build_people`, `build_sections`, `build_page_script`). Полная схема — в [docs/architecture.md](docs/architecture.md).
+
+После правки любого модуля выполнить:
+
+```powershell
+python -m pytest tests/ -q
+python scripts/build_site.py
+```
+
+Тесты быстрые и не зависят от локального `data/family.yaml`: сборочный хелпер копирует только нужные файлы и подкладывает `tests/fixtures/minimal.yaml`.
+
 ## Файлы
 
 - `data/family.yaml` — генеалогические данные; каталог `data/` игнорируется Git и не публикуется.

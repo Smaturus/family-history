@@ -31,9 +31,22 @@ def fixture_data():
 
 
 def build_in_tmp(tmp_path, with_data=True, data=None, content=None):
-    """Полная сборка в копии репозитория; возвращает (exit_code, stderr, html)."""
+    """Полная сборка в изолированной копии нужных файлов; возвращает (exit_code, stderr, html).
+
+    Копируем только то, что читает build_site.py (скрипты, site.css, search.js,
+    content.yaml), а не весь репозиторий: тяжёлые изображения, index.html,
+    docs/ и тесты сборке не нужны, а их копирование замедляет прогон и
+    заполняет диск (включая рекурсивные временные каталоги pytest).
+    """
     dst = tmp_path / "repo"
-    shutil.copytree(REPO, dst, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+    (dst / "scripts").mkdir(parents=True, exist_ok=True)
+    (dst / "assets").mkdir(parents=True, exist_ok=True)
+    (dst / "content").mkdir(parents=True, exist_ok=True)
+    for src in (REPO / "scripts").glob("*.py"):
+        shutil.copy(src, dst / "scripts" / src.name)
+    shutil.copy(REPO / "assets" / "site.css", dst / "assets" / "site.css")
+    shutil.copy(REPO / "assets" / "search.js", dst / "assets" / "search.js")
+    shutil.copy(REPO / "content" / "content.yaml", dst / "content" / "content.yaml")
     (dst / "data").mkdir(exist_ok=True)
     if content is not None:
         (dst / "content" / "content.yaml").write_text(
