@@ -151,9 +151,10 @@ def sibling_ids(
     return found
 
 
-def _person_sort_key(pid: str, people: dict[str, Person]) -> tuple[str, str, str]:
+def _person_sort_key(pid: str, people: dict[str, Person]) -> tuple[str, str]:
+    """Sort section lists by visible ФИО, then stable id."""
     person = people[pid]
-    return (person.surname.casefold(), person.name.casefold(), person.id)
+    return (person.display_name.casefold(), person.id)
 
 
 def recorded_alternate_surnames(person: Person) -> list[str]:

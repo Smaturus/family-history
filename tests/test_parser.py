@@ -15,6 +15,7 @@ import yaml
 
 import pytest
 
+from build_people import _person_sort_key
 from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
 from parse_data import Person, direct_lines, format_date, load_family
 
@@ -24,6 +25,21 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "minimal.yaml"
 
 def load(path=FIXTURE):
     return load_family(path)
+
+
+def test_person_list_sorts_by_visible_display_name():
+    """Список «Персоны» идёт по видимому ФИО, а не по полю surname отдельно."""
+    people = {
+        "m1": Person(id="m1", givn="Андрей", surn="Матюхин", sex="M", deceased=True),
+        "f1": Person(id="f1", givn="Александра", surn="Матюхина", sex="F", deceased=True),
+        "m2": Person(id="m2", givn="Борис", surn="Матюхин", sex="M", deceased=True),
+    }
+    ordered = sorted(people, key=lambda pid: _person_sort_key(pid, people))
+    assert [people[pid].display_name for pid in ordered] == [
+        "Александра Матюхина",
+        "Андрей Матюхин",
+        "Борис Матюхин",
+    ]
 
 
 def fixture_data():
