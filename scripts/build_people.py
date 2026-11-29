@@ -311,23 +311,79 @@ def _render_fact(label: str, value_html: str) -> str:
     return f"<div><dt>{esc(label)}</dt><dd>{value_html}</dd></div>"
 
 
+_MONTH_NUMBERS = (
+    ("января", 1),
+    ("январь", 1),
+    ("февраля", 2),
+    ("февраль", 2),
+    ("марта", 3),
+    ("март", 3),
+    ("апреля", 4),
+    ("апрель", 4),
+    ("мая", 5),
+    ("май", 5),
+    ("июня", 6),
+    ("июнь", 6),
+    ("июля", 7),
+    ("июль", 7),
+    ("августа", 8),
+    ("август", 8),
+    ("сентября", 9),
+    ("сентябрь", 9),
+    ("октября", 10),
+    ("октябрь", 10),
+    ("ноября", 11),
+    ("ноябрь", 11),
+    ("декабря", 12),
+    ("декабрь", 12),
+)
+
+
+def _birth_month_day(value: str) -> tuple[int, int]:
+    """Month and day from a stored birth string. Unknown parts stay 0."""
+    text = format_date(value).casefold()
+    month = 0
+    month_at = -1
+    month_name = ""
+    for name, number in _MONTH_NUMBERS:
+        match = re.search(rf"(?<![а-яё]){name}(?![а-яё])", text)
+        if match and (month_at < 0 or match.start() < month_at):
+            month = number
+            month_at = match.start()
+            month_name = name
+    day = 0
+    if month_name:
+        day_match = re.search(rf"(\d{{1,2}})\s+{month_name}(?![а-яё])", text)
+        if day_match:
+            parsed = int(day_match.group(1))
+            if 1 <= parsed <= 31:
+                day = parsed
+    return month, day
+
+
+def _birth_sort_key(person: Person, index: int) -> tuple[int, int, int, int, int]:
+    """Oldest birth first. No birth year goes last, keeping the original order."""
+    year = year_only(format_date(person.birt))
+    if not year:
+        return (1, 0, 0, 0, index)
+    month, day = _birth_month_day(person.birt)
+    return (0, int(year), month, day, index)
+
+
 def _render_related_people(
     ids: list[str],
     people: dict[str, Person],
     published: set[str],
-    children: bool = False,
+    by_birth: bool = False,
 ) -> str:
-    """One compact row per relative; children with dates go oldest first."""
+    """One compact row per relative. Birth order is oldest first."""
     unique_ids = [pid for pid in dict.fromkeys(ids) if pid in people]
-    if children:
+    if by_birth:
         indexed = list(enumerate(unique_ids))
-
-        def child_order(item: tuple[int, str]) -> tuple[int, int, int]:
-            index, pid = item
-            year = year_only(people[pid].birt)
-            return (0, int(year), index) if year else (1, 0, index)
-
-        ordered_ids = [pid for _, pid in sorted(indexed, key=child_order)]
+        ordered_ids = [
+            pid
+            for _, pid in sorted(indexed, key=lambda item: _birth_sort_key(people[item[1]], item[0]))
+        ]
     else:
         ordered_ids = sorted(unique_ids, key=lambda item: _person_sort_key(item, people))
 
@@ -460,11 +516,13 @@ def render_person_card(
         _render_fact(spouse_label, _render_related_people(spouse_ids, people, published)),
         _render_fact(
             "Дети",
-            _render_related_people(_child_ids(person, families), people, published, children=True),
+            _render_related_people(_child_ids(person, families), people, published, by_birth=True),
         ),
         _render_fact(
             "Братья и сёстры",
-            _render_related_people(sibling_ids(person, people, families), people, published),
+            _render_related_people(
+                sibling_ids(person, people, families), people, published, by_birth=True
+            ),
         ),
         _render_fact("Профессия и образование", esc(person.occu)),
     ))

@@ -15,7 +15,7 @@ import yaml
 
 import pytest
 
-from build_people import _person_sort_key, index_entry_name, index_sort_key
+from build_people import _birth_sort_key, _person_sort_key, index_entry_name, index_sort_key
 from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
 from parse_data import Person, direct_lines, format_date, load_family
 
@@ -598,6 +598,33 @@ def test_person_card_id_and_collateral_sibling(tmp_path):
     assert "город Примерск" in sibling
 
 
+def test_birth_sort_uses_year_then_month_and_day_and_puts_unknown_last():
+    """Дети и братья: от прошлого к настоящему; без года рождения — в конец."""
+    dated = [
+        Person(id="late-year", birt="1 октября 1931", deceased=True),
+        Person(id="year-only", birt="1913", deceased=True),
+        Person(id="approx", birt="ок. 1928", deceased=True),
+        Person(id="early-day", birt="2 января 1919", deceased=True),
+        Person(id="late-day", birt="15 декабря 1919", deceased=True),
+        Person(id="abbr", birt="ноя. 1892", deceased=True),
+        Person(id="glued", birt="ма1919", deceased=True),
+        Person(id="none", deceased=True),
+        Person(id="death-only", deat="1990", deceased=True),
+    ]
+    ordered = [person.id for person in sorted(dated, key=lambda person: _birth_sort_key(person, dated.index(person)))]
+    assert ordered == [
+        "abbr",
+        "year-only",
+        "early-day",
+        "glued",
+        "late-day",
+        "approx",
+        "late-year",
+        "none",
+        "death-only",
+    ]
+
+
 def test_person_card_compact_relatives_child_order_and_navigation(tmp_path):
     """P3: дети по старшинству, супруг в нужном числе, даты только в шапке."""
     data = fixture_data()
@@ -607,6 +634,12 @@ def test_person_card_compact_relatives_child_order_and_navigation(tmp_path):
         {"id": "c03", "name": "Без даты", "deceased": True},
         {"id": "c04", "name": "Тоже без даты", "deceased": True},
         {"id": "t12", "name": "Вторая Супруга", "birth": "1975", "deceased": True},
+        {"id": "s31", "name": "Поздний", "birth": "1 октября 1931", "death": "1996", "deceased": True, "father": "t04", "mother": "t05"},
+        {"id": "s13", "name": "Ранний", "birth": "1913", "deceased": True, "father": "t04", "mother": "t05"},
+        {"id": "s28", "name": "Примерно", "birth": "ок. 1928", "deceased": True, "father": "t04", "mother": "t05"},
+        {"id": "s19a", "name": "Январский", "birth": "2 января 1919", "deceased": True, "father": "t04", "mother": "t05"},
+        {"id": "s19b", "name": "Декабрьский", "birth": "15 декабря 1919", "deceased": True, "father": "t04", "mother": "t05"},
+        {"id": "s00", "name": "Без года", "deceased": True, "father": "t04", "mother": "t05"},
     ])
     data["families"][0]["chil"] = ["t03", "c01", "c02", "c04", "c03"]
     data["families"].append({"husb": "t01", "wife": "t12", "chil": []})
@@ -616,6 +649,12 @@ def test_person_card_compact_relatives_child_order_and_navigation(tmp_path):
     card = html.split('id="person-t01"', 1)[1].split("</article>", 1)[0]
     ordered = [card.index(f'href="#person-{pid}"') for pid in ("c02", "t03", "c01", "c04", "c03")]
     assert ordered == sorted(ordered)
+    siblings = card.split("<dt>Братья и сёстры</dt>", 1)[1].split("</ul>", 1)[0]
+    sibling_order = [
+        siblings.index(f'href="#person-{pid}"')
+        for pid in ("s13", "s19a", "s19b", "s28", "s31", "s00")
+    ]
+    assert sibling_order == sorted(sibling_order)
     assert '<dt>Супруги</dt>' in card
     assert 'class="person-life">р. 1971</p>' in card
     assert card.count("1971") == 1
