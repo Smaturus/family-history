@@ -32,11 +32,15 @@ from build_common import ROOT, DATA_PATH, CONTENT_PATH, OUTPUT_PATH, CSS, SEARCH
 
 from build_people import (
     FamilyContext,
+    UNKNOWN_SURNAME_LABEL,
     _render_related_links,
+    index_entry_name,
+    index_sort_key,
     public_birth_place,
     public_death_place,
     public_life_brief,
     public_residence,
+    surname_index_letter,
 )
 
 
@@ -512,14 +516,31 @@ def render_sources_section(sources: dict[str, Any], st: dict[str, Any]) -> str:
 
 
 def render_family_people(section_key: str, listed: list[Person]) -> str:
-    """Name index for one section. Each item opens that person's stable card."""
+    """Alphabetical name index. Cards keep display_name; this list does not."""
     items = []
-    for person in listed:
+    current_letter = None
+    unknown_started = False
+    for person in sorted(listed, key=index_sort_key):
+        surname = person.surname.strip()
+        if not surname:
+            if not unknown_started:
+                items.append(
+                    '<li class="person-index-letter">'
+                    f"<span>{esc(UNKNOWN_SURNAME_LABEL)}</span></li>"
+                )
+                unknown_started = True
+        else:
+            letter = surname_index_letter(surname)
+            if letter != current_letter:
+                items.append(
+                    f'<li class="person-index-letter"><span>{esc(letter)}</span></li>'
+                )
+                current_letter = letter
         brief = public_life_brief(person)
         years = f'<span class="person-years">{esc(brief)}</span>' if brief else ""
         items.append(
             f'<li><a href="#person-{esc(person.id)}">'
-            f'<span class="person-name">{esc(person.display_name)}</span>{years}</a></li>'
+            f'<span class="person-name">{esc(index_entry_name(person))}</span>{years}</a></li>'
         )
     return f"""<section id="{esc(section_key)}-people">
   <div class="wrap">

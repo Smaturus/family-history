@@ -6,7 +6,7 @@ meta:
   title: "Структура поколений · Матюхины и Скиба"
   brand: "Структура поколений"
   nav_items:
-    - {label: "О проекте", target: "about"}
+    - {label: "Главная", target: "top"}
     - {label: "Матюхины", target: "matyukhiny"}
     - {label: "Скиба", target: "skiba"}
 

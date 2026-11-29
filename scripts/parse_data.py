@@ -261,10 +261,13 @@ class Person:
 
     @property
     def public_years(self) -> str:
-        """Years safe to publish: living people are reduced to a birth year."""
+        """Years safe to publish: a living person keeps a birth year, or nothing.
+
+        A missing death date does not publish a living-status label.
+        """
         if self.is_living:
             year = year_only(self.birt)
-            return f"р. {year}" if year else "ныне живущий"
+            return f"р. {year}" if year else ""
         return self.years
 
     @property

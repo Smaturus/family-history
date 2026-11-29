@@ -77,6 +77,9 @@ body.over-hero .nav-search-toggle{border-color:rgba(232,234,239,.22);background:
 body.over-hero .nav-search-toggle:hover,body.over-hero .nav-search-toggle:focus-visible{color:#F0EBE3;background:rgba(8,9,16,.5)}
 .nav-search{position:relative;flex:1 0 100%;margin:6px 0 2px;min-width:0}
 .nav-search[hidden]{display:none}
+@media (min-width:601px){
+  .nav-search{flex:0 0 auto;width:460px;max-width:460px;margin-left:auto}
+}
 .nav-search .search-fields{display:flex;align-items:center;gap:8px;max-width:none}
 .nav-search .search-fields input{flex:1 1 auto;min-width:0}
 .nav-search .search-close{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:var(--ink-2);font-family:var(--sans);font-size:22px;line-height:1;cursor:pointer}
@@ -243,6 +246,8 @@ body.over-hero .navbtn.active{color:#F0EBE3}
 .family-entry .entry-link{display:inline-block;margin-top:12px;color:var(--lilac-deep);font-size:16px;border-bottom:1px solid var(--line-strong);padding-bottom:3px}
 .person-index{list-style:none;margin:0;padding:0}
 .person-index li{border-bottom:1px solid var(--line)}
+.person-index .person-index-letter{border-bottom:0;padding:10px 0 0;font-size:13px;font-weight:600;letter-spacing:.04em;line-height:1.3;color:var(--lilac)}
+.person-index .person-index-letter:first-child{padding-top:0}
 .person-name{font-size:16px;line-height:1.4}
 .person-index a{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;padding:8px 0;color:inherit;text-decoration:none}
 .person-index a:hover,.person-index a:focus-visible{color:var(--lilac-deep)}
@@ -407,21 +412,33 @@ body.tree-fullscreen .tree-stack{scroll-margin-top:0}
 .pedigree .colhead{font-size:12px;letter-spacing:.04em;font-weight:600;fill:#454A55}
 .pedigree .ln{stroke:#B4BBC6;stroke-width:1.1;fill:none}
 .pedigree .fr{fill:#24262D;stroke:#697180;stroke-width:1.1}
-.pedigree .t1{font-size:13px;font-weight:600;fill:#F0EFF3}
-.pedigree .t2{font-size:11px;fill:#F0EFF3}
-.pedigree .t3{font-size:10.5px;fill:#B8B8C0;font-variant-numeric:tabular-nums}
-.pedigree .bdg{font-size:10px;font-weight:500;letter-spacing:.02em}
+/* contrast(1) не сдвигает непрозрачный sRGB, но отключает ClearType:
+   на масштабе 21–41% глиф иначе рисуется чужими цветовыми каналами. */
+.pedigree .t1{font-size:13px;font-weight:600;fill:#F0EFF3;filter:contrast(1)}
+.pedigree .t2{font-size:11px;fill:#F0EFF3;filter:contrast(1)}
+.pedigree .t3{font-size:10.5px;fill:#F0EFF3;font-variant-numeric:tabular-nums;filter:contrast(1)}
+.pedigree .bdg{font-size:10px;font-weight:500;letter-spacing:.02em;fill:#F0EFF3;filter:contrast(1)}
 .pedigree .bg{stroke:none}
 .pedigree .bx.ok .fr{stroke:#7E8998}
 .pedigree .bx.ok .bg{fill:rgba(184,184,192,.12)}
-.pedigree .bx.ok .bdg{fill:#B8B8C0}
 .pedigree .bx.hyp .fr{stroke:#C9B4F2}
 .pedigree .bx.hyp .bg{fill:rgba(201,180,242,.16)}
-.pedigree .bx.hyp .bdg{fill:#C9B4F2}
-.pedigree .bx.unknown .t3{font-style:italic;fill:#B8B8C0}
-.pedigree .bx.approx .t3{fill:#C9B4F2}
+.pedigree .bx.unknown .t3{font-style:italic}
 .pedigree .bx.q .fr{fill:#EFF1F4;stroke:#697180;stroke-width:1;stroke-dasharray:5 4}
-.pedigree .bx.q .t1,.pedigree .bx.q .t2{fill:#22252B}
+.pedigree .bx.q .t1,.pedigree .bx.q .t2,
+.treewrap[data-detail="names"] .pedigree .bx.q .t1,
+.treewrap[data-detail="names"] .pedigree .bx.q .t2,
+.treewrap[data-detail="compact"] .pedigree .bx.q .t1,
+.treewrap[data-detail="compact"] .pedigree .bx.q .t2{fill:#111216}
+.pedigree a.bx:hover .t1,.pedigree a.bx:hover .t2,.pedigree a.bx:hover .t3,
+.pedigree a.bx:focus-visible .t1,.pedigree a.bx:focus-visible .t2,.pedigree a.bx:focus-visible .t3,
+.pedigree a.bx:active .t1,.pedigree a.bx:active .t2,.pedigree a.bx:active .t3,
+.pedigree .bx.search-hit .t1,.pedigree .bx.search-hit .t2,.pedigree .bx.search-hit .t3,
+.pedigree .bx.me .t1,.pedigree .bx.me .t2,.pedigree .bx.me .t3,
+.pedigree .bx.selected .t1,.pedigree .bx.selected .t2,.pedigree .bx.selected .t3,
+.treewrap[data-detail="names"] .pedigree a.bx .t1,
+.treewrap[data-detail="names"] .pedigree a.bx .t2,
+.treewrap[data-detail="compact"] .pedigree a.bx .t1{fill:#F0EFF3}
 .pedigree .bx.q .bg{fill:#24262D}
 .pedigree .bx.q .bdg{fill:#F0EFF3}
 .pedigree .bx.deep .fr{stroke-width:1.6}
@@ -566,8 +583,8 @@ footer b{color:var(--hero-ink)}
   .about{padding:20px 0}
   .about-text{font-size:17px}
   .family-entry h3{font-size:24px}
-  .section-nav .wrap{gap:4px;padding-top:6px;padding-bottom:6px}
-  .section-nav a{min-height:44px;padding:8px 10px;font-size:14px}
+  .section-nav .wrap{gap:4px 2px;padding:6px 12px}
+  .section-nav a{min-height:44px;padding:8px 4px;font-size:13px}
   .collateral{margin-top:16px}
   .gallery-grid{grid-template-columns:1fr}
   .facts{padding:40px 0 36px}

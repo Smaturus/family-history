@@ -15,7 +15,7 @@ import yaml
 
 import pytest
 
-from build_people import _person_sort_key
+from build_people import _person_sort_key, index_entry_name, index_sort_key
 from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
 from parse_data import Person, direct_lines, format_date, load_family
 
@@ -40,6 +40,145 @@ def test_person_list_sorts_by_visible_display_name():
         "Андрей Матюхин",
         "Борис Матюхин",
     ]
+
+
+def _people_block(html: str, section_key: str) -> str:
+    return html.split(f'id="{section_key}-people"', 1)[1].split("</section>", 1)[0]
+
+
+def _marked_texts(block: str, marker: str) -> list[str]:
+    found = []
+    start = 0
+    while True:
+        pos = block.find(marker, start)
+        if pos < 0:
+            return found
+        pos += len(marker)
+        found.append(block[pos:block.find("<", pos)])
+        start = pos
+
+
+def test_fixture_index_sorts_surname_given_patronymic():
+    """Указатель фикстуры: фамилия, имя, отчество. Карточка остаётся «имя фамилия»."""
+    people, _, _ = load()
+    ordered = sorted(people.values(), key=index_sort_key)
+    assert [index_entry_name(person) for person in ordered] == [
+        "Примеров Петр",
+        "Примерова Мария Архиповна",
+        "Тестов Архип",
+        "Тестов Иван Сергеевич",
+        "Тестов Петр Петрович",
+        "Тестов Сергей Иванович",
+        "Тестова Анна Сергеевна",
+        "Тестова Надежда Петровна",
+    ]
+    assert people["t01"].display_name == "Сергей Иванович Тестов"
+    assert index_sort_key(people["t01"])[0] == 0
+
+
+def test_person_index_letters_and_unknown_surname(tmp_path):
+    """Буквы фамилии, фамилия первой и группа без фамилии в конце обоих разделов."""
+    data = fixture_data()
+    data["persons"].extend([
+        {
+            "id": "t20",
+            "surname": "Горелов",
+            "name": "",
+            "sex": "M",
+            "deceased": True,
+            "status": "ok",
+            "father": "t01",
+            "mother": "t02",
+        },
+        {
+            "id": "t21",
+            "name": "Борис Петрович",
+            "sex": "M",
+            "deceased": True,
+            "status": "ok",
+            "father": "t01",
+            "mother": "t02",
+        },
+        {
+            "id": "t22",
+            "name": "Агафья",
+            "sex": "F",
+            "deceased": True,
+            "status": "ok",
+            "father": "t01",
+            "mother": "t02",
+        },
+        {
+            "id": "t23",
+            "surname": "Алексеев",
+            "name": "",
+            "sex": "M",
+            "deceased": True,
+            "status": "ok",
+            "father": "t04",
+            "mother": "t05",
+        },
+        {
+            "id": "t24",
+            "surname": "Тестов",
+            "name": "Борис Алексеевич",
+            "sex": "M",
+            "deceased": True,
+            "status": "ok",
+            "father": "t01",
+            "mother": "t02",
+        },
+        {
+            "id": "t25",
+            "surname": "Тестов",
+            "name": "Борис Васильевич",
+            "sex": "M",
+            "deceased": True,
+            "status": "ok",
+            "father": "t01",
+            "mother": "t02",
+        },
+    ])
+    code, log, html = build_in_tmp(tmp_path, data=data)
+    assert code == 0, log
+    matyukhiny = _people_block(html, "matyukhiny")
+    skiba = _people_block(html, "skiba")
+    assert _marked_texts(matyukhiny, 'class="person-index-letter"><span>') == [
+        "А", "Г", "П", "Т", "Фамилия неизвестна",
+    ]
+    assert _marked_texts(skiba, 'class="person-index-letter"><span>') == [
+        "Г", "П", "Т", "Фамилия неизвестна",
+    ]
+    assert _marked_texts(matyukhiny, 'class="person-name">') == [
+        "Алексеев",
+        "Горелов",
+        "Примерова Мария Архиповна",
+        "Тестов Архип",
+        "Тестов Борис Алексеевич",
+        "Тестов Борис Васильевич",
+        "Тестов Иван Сергеевич",
+        "Тестов Петр Петрович",
+        "Тестов Сергей Иванович",
+        "Тестова Анна Сергеевна",
+        "Тестова Надежда Петровна",
+        "Агафья",
+        "Борис Петрович",
+    ]
+    assert _marked_texts(skiba, 'class="person-name">') == [
+        "Горелов",
+        "Примеров Петр",
+        "Тестов Борис Алексеевич",
+        "Тестов Борис Васильевич",
+        "Тестов Сергей Иванович",
+        "Тестова Анна Сергеевна",
+        "Тестова Надежда Петровна",
+        "Агафья",
+        "Борис Петрович",
+    ]
+    assert "<h1>Сергей Иванович Тестов</h1>" in html
+    assert "<h1>Горелов</h1>" in html
+    assert "<h1>Агафья</h1>" in html
+    assert "<h1>Борис Петрович</h1>" in html
 
 
 def fixture_data():
@@ -219,7 +358,8 @@ def test_fail_safe_no_dates_treated_as_living():
     """Нет ни года рождения, ни отметки о смерти → считаем живым."""
     ghost = Person(id="@GHOST@")
     assert ghost.is_living
-    assert ghost.public_years == "ныне живущий"
+    assert ghost.public_years == ""
+    assert public_life_brief(ghost) == ""
     assert ghost.public_place == ""
 
 
@@ -304,6 +444,9 @@ def test_home_cover_keeps_hero_and_drops_branch_blurbs(tmp_path):
     code, log, html = build_in_tmp(tmp_path)
     assert code == 0, log
     page = html.split('id="page1"', 1)[1].split('id="page-matyukhiny"', 1)[0]
+    assert 'href="#top" data-section="top">Главная</a>' in html
+    assert '<div class="label">О проекте</div>' in page
+    assert "if (window.location.hash === '#top') resolveRoute();" in html
     assert "Структура поколений" in page
     assert "Реконструкция<br>в пространстве и времени" in page
     assert "Исследовать архив" in page
@@ -544,10 +687,14 @@ def test_public_search_index_links_cards_and_keeps_private_fields_out(tmp_path):
     assert "applyTreeScale(view, 1)" in html
     assert 'fill="#F8F9FB"' not in html
     assert 'fill="#F0EFF3"' in html
-    assert 'fill="#B8B8C0"' in html
-    assert 'fill="#C9B4F2"' in html
+    assert 'fill="#B8B8C0"' not in html
+    assert 'fill="#22252B"' not in html
+    assert 'stroke="#C9B4F2"' in html
     assert 'fill="#EFF1F4"' in html
-    assert '<text class="t2" fill="#22252B"' in html
+    assert '<text class="t2" fill="#111216"' in html
+    assert '<text class="t3" fill="#F0EFF3"' in html
+    assert "filter:contrast(1)" in css
+    assert "ныне живущий" not in html
     assert ".pedigree .bx.me .fr,.pedigree .bx.selected .fr" in css
     assert ".pedigree .bx.search-hit .fr" in css
     assert "#C9B4F2" in css and "#DCCAFF" in css

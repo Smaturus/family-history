@@ -403,7 +403,7 @@ function resolveRoute() {
     navSearchRestore = null;
     requestAnimationFrame(function() { restoreNavSearchResults(searchContext); });
   }
-  var current = 'about';
+  var current = 'top';
   if (hash.indexOf('person-') === 0) current = '';
   if (hash.indexOf('matyukhiny') === 0) current = 'matyukhiny';
   if (hash.indexOf('skiba') === 0) current = 'skiba';
@@ -453,6 +453,13 @@ document.addEventListener('keydown', function(event) {
   }
 });
 document.addEventListener('click', function(event) {
+  var homeLink = event.target.closest('nav .navbtn[data-section="top"]');
+  if (homeLink) {
+    event.preventDefault();
+    if (window.location.hash === '#top') resolveRoute();
+    else window.location.hash = 'top';
+    return;
+  }
   var historyReturn = event.target.closest('[data-return-history]');
   if (historyReturn && window.history.length > 1) {
     event.preventDefault();

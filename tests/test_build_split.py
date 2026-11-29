@@ -86,7 +86,9 @@ def test_living_people_stay_year_only_in_built_html(tmp_path):
     living = [person for person in people.values() if person.is_living]
     assert living
     for person in living:
-        # Публичная форма — только год или заглушка, без дня/месяца.
-        assert re.fullmatch(r"(р\. \d{4}|ныне живущий)", person.public_years), person.public_years
+        # Публичная форма — год рождения или пустая строка, без дня/месяца.
+        assert re.fullmatch(r"(р\. \d{4})?", person.public_years), person.public_years
         # В HTML попадает ровно эта годовая форма, а не расширенная дата.
-        assert person.public_years in html
+        if person.public_years:
+            assert person.public_years in html
+    assert "ныне живущий" not in html

@@ -206,7 +206,7 @@ def render_badge(x: float, cy: float, status: str, labels: dict[str, str]) -> st
         return ""
     width = STATUS_BADGE_W[status]
     if status == "hyp":
-        bg_fill, text_fill = "rgba(201,180,242,.16)", "#C9B4F2"
+        bg_fill, text_fill = "rgba(201,180,242,.16)", "#F0EFF3"
     else:
         bg_fill, text_fill = "#24262D", "#F0EFF3"
     return (
@@ -309,17 +309,23 @@ def render_person_box(
     if years == "? – ?":
         years = "даты неизвестны"
     fill, stroke = _box_paint(classes)
+    life = f", {esc(person.public_years)}" if person.public_years else ""
+    years_node = (
+        f'<text class="t3" fill="#F0EFF3" x="{x + 12}" y="{cy + 13:.1f}">{esc(years)}</text>'
+        if years
+        else ""
+    )
 
     return (
         f'<a id="{esc(card_id)}" class="{" ".join(classes)}" href="#person-{esc(person.id)}" '
         f'data-person-id="{esc(person.id)}" data-search="{esc(person_search_text(person))}" '
         f'data-years="{esc(person.public_years)}" '
-        f'aria-label="Открыть карточку: {esc(person.display_name)}, {esc(person.public_years)}">'
+        f'aria-label="Открыть карточку: {esc(person.display_name)}{life}">'
         f'<rect class="fr" fill="{fill}" stroke="{stroke}" x="{x}" y="{cy - BOX_H / 2:.1f}" '
         f'width="{BOX_W}" height="{BOX_H}" rx="10"/>'
         f'<text class="t1" fill="#F0EFF3" x="{x + 12}" y="{cy - 22:.1f}">{esc(surname)}</text>'
         f'<text class="t2" fill="#F0EFF3" x="{x + 12}" y="{cy - 5:.1f}">{esc(given)}</text>'
-        f'<text class="t3" fill="#B8B8C0" x="{x + 12}" y="{cy + 13:.1f}">{esc(years)}</text>'
+        f"{years_node}"
         f'{render_badge(x, cy, status, labels)}</a>'
     )
 
@@ -332,8 +338,8 @@ def render_box(node: TreeNode, labels: dict[str, str], id_prefix: str) -> str:
             f'<g class="bx q">'
             f'<rect class="fr" fill="#EFF1F4" stroke="#697180" x="{x}" y="{node.y - BOX_H / 2:.1f}" '
             f'width="{BOX_W}" height="{BOX_H}" rx="10"/>'
-            f'<text class="t1" fill="#22252B" x="{x + 12}" y="{node.y - 22:.1f}">—</text>'
-            f'<text class="t2" fill="#22252B" x="{x + 12}" y="{node.y - 5:.1f}">{esc(node.placeholder)}</text>'
+            f'<text class="t1" fill="#111216" x="{x + 12}" y="{node.y - 22:.1f}">—</text>'
+            f'<text class="t2" fill="#111216" x="{x + 12}" y="{node.y - 5:.1f}">{esc(node.placeholder)}</text>'
             f'{render_badge(x, node.y, "q", labels)}</g>'
         )
 

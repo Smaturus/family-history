@@ -152,9 +152,59 @@ def sibling_ids(
 
 
 def _person_sort_key(pid: str, people: dict[str, Person]) -> tuple[str, str]:
-    """Sort section lists by visible ФИО, then stable id."""
+    """Sort relative lists by the card reading order, then stable id."""
     person = people[pid]
     return (person.display_name.casefold(), person.id)
+
+
+def given_name_and_patronymic(person: Person) -> tuple[str, str]:
+    """Split the stored given-name field into name and patronymic.
+
+    The database keeps them in one string. The index reads that string;
+    it does not rewrite the record.
+    """
+    parts = person.name.split()
+    if not parts:
+        return "", ""
+    return parts[0], " ".join(parts[1:])
+
+
+def _index_fold(value: str) -> str:
+    """Russian alphabetical fold: case-insensitive, ё with е."""
+    return value.casefold().replace("ё", "е")
+
+
+def index_entry_name(person: Person) -> str:
+    """People-index label: surname, then given name and patronymic."""
+    given, patronymic = given_name_and_patronymic(person)
+    rest = " ".join(part for part in (given, patronymic) if part)
+    surname = person.surname.strip()
+    if surname and rest:
+        return f"{surname} {rest}"
+    return surname or rest or "неизвестный"
+
+
+def index_sort_key(person: Person) -> tuple[int, str, str, str, str]:
+    """Surname, given name, patronymic. Missing surnames sort last."""
+    given, patronymic = given_name_and_patronymic(person)
+    surname = person.surname.strip()
+    if surname:
+        return (
+            0,
+            _index_fold(surname),
+            _index_fold(given),
+            _index_fold(patronymic),
+            person.id,
+        )
+    return (1, "", _index_fold(given), _index_fold(patronymic), person.id)
+
+
+def surname_index_letter(surname: str) -> str:
+    """First letter of a known surname, used as an index divider."""
+    return _index_fold(surname.strip()[:1]).upper()
+
+
+UNKNOWN_SURNAME_LABEL = "Фамилия неизвестна"
 
 
 def recorded_alternate_surnames(person: Person) -> list[str]:
@@ -200,7 +250,7 @@ def public_life_brief(person: Person) -> str:
     birth = public_birth(person)
     death = public_death(person)
     if person.is_living:
-        return f"р. {birth}" if birth else "ныне живущий"
+        return f"р. {birth}" if birth else ""
     if birth and death:
         return f"{birth} – {death}"
     if birth:
