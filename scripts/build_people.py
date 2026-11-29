@@ -504,8 +504,10 @@ def render_person_card(
     spouse_label = "Супруг" if len(spouse_ids) == 1 else "Супруги"
     photo_figures = render_person_photo_figures(photos)
     photo_facts = _render_fact("Фото", f'<div class="person-photos">{photo_figures}</div>' if photo_figures else "")
+    married_name = content.get("person_married_names", {}).get(person.id, "")
     facts = "".join((
         photo_facts,
+        _render_fact("В замужестве", esc(married_name)),
         _render_fact("Другие записанные фамилии", esc(", ".join(recorded_alternate_surnames(person)))),
         _render_fact("Статус", esc(content["tree"]["status"]["hyp"]) if person.is_hypothesis else ""),
         _render_fact("Место рождения", esc(public_birth_place(person))),

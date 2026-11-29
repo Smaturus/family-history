@@ -274,6 +274,11 @@ def validate_content(content: Any) -> None:
         for person_id, text in biographies.items():
             require_str(text, f"person_biographies.{person_id}")
 
+    if "person_married_names" in content:
+        married_names = require_mapping(content["person_married_names"], "person_married_names")
+        for person_id, text in married_names.items():
+            require_str(text, f"person_married_names.{person_id}")
+
     tree = require_mapping(content["tree"], "tree")
     require_keys(
         tree,
