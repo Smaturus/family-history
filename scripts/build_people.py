@@ -200,8 +200,12 @@ def index_sort_key(person: Person) -> tuple[int, str, str, str, str]:
 
 
 def surname_index_letter(surname: str) -> str:
-    """First letter of a known surname, used as an index divider."""
-    return _index_fold(surname.strip()[:1]).upper()
+    """First letter of a known surname, used as an index divider. Пустая тогда "", "Ёлкин" тогда "Е"."""
+    cleaned = surname.strip()
+    if not cleaned:
+        return ""
+    return _index_fold(cleaned[0]).upper()
+
 
 
 UNKNOWN_SURNAME_LABEL = "Фамилия неизвестна"

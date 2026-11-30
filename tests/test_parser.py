@@ -15,7 +15,7 @@ import yaml
 
 import pytest
 
-from build_people import _birth_sort_key, _person_sort_key, index_entry_name, index_sort_key
+from build_people import _birth_sort_key, _person_sort_key, index_entry_name, index_sort_key, surname_index_letter  
 from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
 from parse_data import Person, direct_lines, format_date, load_family
 
@@ -75,6 +75,12 @@ def test_fixture_index_sorts_surname_given_patronymic():
     assert people["t01"].display_name == "Сергей Иванович Тестов"
     assert index_sort_key(people["t01"])[0] == 0
 
+def test_surname_index_letter_fold_and_blank():
+    """Проверка, что буква фамилии складывается правильно и пустая фамилия возвращает пустую строку."""
+    assert surname_index_letter("Ёлкин") == "Е"
+    assert surname_index_letter("Иванов") == "И"
+    assert surname_index_letter("") == ""
+    assert surname_index_letter("   ") == ""
 
 def test_person_index_letters_and_unknown_surname(tmp_path):
     """Буквы фамилии, фамилия первой и группа без фамилии в конце обоих разделов."""
