@@ -17,7 +17,7 @@ import pytest
 
 from build_people import _birth_sort_key, _person_sort_key, index_entry_name, index_sort_key, surname_index_letter  
 from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
-from parse_data import Person, direct_lines, format_date, load_family
+from parse_data import Person, direct_lines, format_date, load_family, year_only
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "minimal.yaml"
@@ -287,6 +287,20 @@ def test_glued_month_and_year_are_expanded_only_for_display():
     assert format_date("ок. 1818") == "ок. 1818"
 
 
+def test_year_only_blank_and_match():
+    """Пустая строка и строка без года возвращают пустую строку, иначе — год."""
+    assert year_only("") == ""
+    assert year_only("   ") == ""
+    assert year_only("1990") == "1990"
+    assert year_only("без года") == ""
+    assert year_only("ок. 1818") == "1818"
+    assert year_only("ок. 18") == ""
+    assert year_only("ок. 1818 г.") == "1818"
+    assert year_only("ок. 1818-1820") == "1818"
+    assert year_only("ок. 1818/1820") == "1818"
+    assert year_only("ок. 1818–1820") == "1818"
+
+    
 @pytest.mark.parametrize(("stored", "expected"), [
     ("25 марта 1960", "25 марта 1960"),
     ("ноя. 1892", "ноябрь 1892"),

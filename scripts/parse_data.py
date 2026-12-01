@@ -316,8 +316,11 @@ class Person:
 
 
 def year_only(date: str) -> str:
-    """Extract a four-digit year from a date value."""
-    match = re.search(r"\b(\d{4})\b", date or "")
+    """Extract a four-digit year. Empty or whitespace-only input returns ""."""
+    cleaned = (date or "").strip()
+    if not cleaned:
+        return ""
+    match = re.search(r"\b(\d{4})\b", cleaned)
     return match.group(1) if match else ""
 
 
