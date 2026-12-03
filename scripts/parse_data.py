@@ -122,7 +122,7 @@ MONTH_YEAR_ABBREVIATION_RE = re.compile(
 
 
 def format_date(value: str) -> str:
-    """Expand month-year abbreviations without changing the stored date's meaning."""
+    """Expand month-year abbreviations without changing the stored date's meaning.""" empty input stays empty, whitespace is normalized, and a space is inserted between a Russian word and a year.   
     value = re.sub(r"\s+", " ", (value or "").strip())
     value = MONTH_YEAR_ABBREVIATION_RE.sub(
         lambda match: MONTH_YEAR_ABBREVIATIONS[match.group(1).casefold()] + " ",

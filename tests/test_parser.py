@@ -285,7 +285,7 @@ def test_glued_month_and_year_are_expanded_only_for_display():
     assert format_date("ма1919") == "март 1919"
     assert format_date("мар. 1919") == "март 1919"
     assert format_date("ок. 1818") == "ок. 1818"
-
+    assert format_date("дек. 1919") == "декабрь 1919"
 
 def test_year_only_blank_and_match():
     """Пустая строка и строка без года возвращают пустую строку, иначе — год."""
