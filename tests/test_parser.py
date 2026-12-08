@@ -383,6 +383,13 @@ def test_fail_safe_no_dates_treated_as_living():
     assert ghost.public_place == ""
 
 
+def test_deceased_without_dates_has_no_public_placeholder():
+    person = Person(id="unknown-dates", deceased=True)
+    assert person.years == ""
+    assert person.public_years == ""
+    assert public_life_brief(person) == ""
+
+
 def test_deceased_precision_preserved():
     """У умерших полные даты остаются в модели (фильтр касается только живых)."""
     people, _, _ = load()

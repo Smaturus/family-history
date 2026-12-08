@@ -86,7 +86,7 @@ ARCHIVAL_PERSONS = [
         "birth": "", "death": "",
         "father": "", "mother": "",
         "sex": "F",
-        "note": "Жена Федота Григорьева, мать Андрея Федотовича — подтверждена в тексте ветви «Матюхины». В древе связей с ней нет (у Андрея Федотовича там заглушка «мать не найдена»), поэтому ребро в YAML не проведено; см. gaps.",
+        "note": "",
     },
 ]
 
@@ -351,7 +351,7 @@ def main() -> None:
         elif p["death"]:
             years = f"ум. {p['death']}"
         else:
-            years = "? – ?"
+            years = ""
         for (name_part, yrs_part), place in places.items():
             if (label == name_part or p["name"] == name_part) and yrs_part == years:
                 p["place"] = place

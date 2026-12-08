@@ -306,8 +306,6 @@ def render_person_box(
     surname = person.surname or person.name
     given = person.name if person.surname else ""
     years = person.public_years.replace("р. ", "").replace("ум. ", "† ")
-    if years == "? – ?":
-        years = "даты неизвестны"
     fill, stroke = _box_paint(classes)
     life = f", {esc(person.public_years)}" if person.public_years else ""
     years_node = (

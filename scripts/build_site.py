@@ -136,7 +136,9 @@ def build_html(
             people,
             families,
             content,
-            max_gen=7,
+            # Матюхины: девятая колонка нужна, чтобы показать Ивана, отца Матвея.
+            # У Скиба линия короче, поэтому прежние восемь колонок сохраняются.
+            max_gen=8 if section_key == "matyukhiny" else 7,
             include_spouse_ancestors=False,
             id_prefix=id_prefix,
             description=section["tree_lead"],

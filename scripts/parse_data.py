@@ -245,7 +245,7 @@ class Person:
             return f"р. {birth}"
         if death:
             return f"ум. {death}"
-        return "? – ?"
+        return ""
 
     @property
     def is_living(self) -> bool:
@@ -268,6 +268,8 @@ class Person:
         if self.is_living:
             year = year_only(self.birt)
             return f"р. {year}" if year else ""
+        if not self.birt and not self.deat:
+            return ""
         return self.years
 
     @property
