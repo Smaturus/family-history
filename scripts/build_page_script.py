@@ -39,11 +39,10 @@ function syncOverHero() {
     return;
   }
   var rect = heroEl.getBoundingClientRect();
-  // Прозрачный nav — только пока hero прижат к верху viewport (запас 24px).
-  // Как только полоса уходит под скролл, nav возвращается к solid-стилям
-  // до того, как заголовок hero доедет до меню (padding hero сверху —
-  // navh + 44…56px). Высота nav здесь не участвует: --navh не «дышит».
-  document.body.classList.toggle('over-hero', rect.top > -24);
+  // Прозрачный nav на всём протяжении hero: читаемость пунктов дают
+  // овальные чипы с подложкой, отдельная светлая полоса над тёмным
+  // экраном не нужна. Solid/blur — только после ухода hero из-под nav.
+  document.body.classList.toggle('over-hero', rect.bottom > cachedNavH + 8);
 }
 
 function treeDetailLevel(scale) {
