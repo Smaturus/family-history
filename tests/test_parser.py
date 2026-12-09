@@ -245,6 +245,23 @@ def test_fixture_loads():
     assert meta["date"] == "17 июля 2026"
 
 
+def test_parent_cycle_through_mother_is_rejected(tmp_path):
+    data = fixture_data()
+    # t01 -> mother t05 -> father t01; father-first traversal used to miss it.
+    next(person for person in data["persons"] if person["id"] == "t05")["father"] = "t01"
+    code, log, _ = build_in_tmp(tmp_path, data=data)
+    assert code != 0
+    assert "цикл в ссылках отец/мать" in log
+
+
+def test_duplicate_explicit_parent_pair_is_rejected(tmp_path):
+    data = fixture_data()
+    data["families"].append({"husb": "t01", "wife": "t02", "chil": []})
+    code, log, _ = build_in_tmp(tmp_path, data=data)
+    assert code != 0
+    assert "повторяется пара супругов" in log
+
+
 def test_parent_links_become_families():
     """Ссылки отец/мать собираются в семьи: общие родители — общая famc-семья."""
     people, families, _ = load()

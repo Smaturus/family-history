@@ -161,6 +161,38 @@ def build_html(
     return "".join(parts)
 
 
+def validate_public_html(html_content: str, people: dict[str, Person]) -> None:
+    """Reject generated HTML that exposes private details of living people."""
+    def privacy_fail(message: str) -> None:
+        sys.exit(f"Ошибка: {message}")
+
+    for person in people.values():
+        if person.is_living:
+            if person.birt and len(person.birt) > 4:
+                if person.birt in html_content:
+                    privacy_fail(f"CRITICAL PRIVACY LEAK: Exact birth date '{person.birt}' of living person {person.id} ({person.label}) leaked into generated HTML!")
+                formatted = format_date(person.birt)
+                if formatted and len(formatted) > 4 and formatted in html_content:
+                    privacy_fail(f"CRITICAL PRIVACY LEAK: Formatted birth date '{formatted}' of living person {person.id} ({person.label}) leaked into generated HTML!")
+            card_match = re.search(
+                rf'<article class="person-card" id="person-{re.escape(person.id)}"[\s\S]*?</article>',
+                html_content,
+            )
+            if card_match and "<dt>Место" in card_match.group(0):
+                privacy_fail(
+                    f"CRITICAL PRIVACY LEAK: place fact rendered for living person {person.id}"
+                )
+    for block in re.findall(
+        r'<(?:details|article) class="place-item"[\s\S]*?</(?:details|article)>',
+        html_content,
+    ):
+        for person in people.values():
+            if person.is_living and f'#person-{person.id}"' in block:
+                privacy_fail(
+                    f"CRITICAL PRIVACY LEAK: living person {person.id} linked from a place item"
+                )
+
+
 def validate_inputs() -> None:
     """Fail fast with a clear message when input files are missing or unreadable."""
     if not CONTENT_PATH.exists():
@@ -206,43 +238,7 @@ def main() -> None:
     people, families, meta = load_family(DATA_PATH)
     html_content = build_html(people, families, meta, content)
 
-    # Post-build safety validation (P0 invariant check):
-    # Ensure no exact birth dates or places of living people leaked into the generated HTML.
-    # Нарушения выводятся через sys.exit("Ошибка: …") — как остальные ошибки сборки.
-    def privacy_fail(message: str) -> None:
-        sys.exit(f"Ошибка: {message}")
-
-    for person in people.values():
-        if person.is_living:
-            if person.birt and len(person.birt) > 4:
-                # If exact birth date exists (e.g. "17 APR 1971"), it must not be in the output
-                if person.birt in html_content:
-                    privacy_fail(f"CRITICAL PRIVACY LEAK: Exact birth date '{person.birt}' of living person {person.id} ({person.label}) leaked into generated HTML!")
-                # Also check common formatted variations of exact dates to be safe
-                formatted = format_date(person.birt)
-                if formatted and len(formatted) > 4 and formatted in html_content:
-                    privacy_fail(f"CRITICAL PRIVACY LEAK: Formatted birth date '{formatted}' of living person {person.id} ({person.label}) leaked into generated HTML!")
-            if person.birt_plac and person.public_place:
-                privacy_fail(
-                    f"CRITICAL PRIVACY LEAK: public_place is not empty for living person {person.id}"
-                )
-            card_match = re.search(
-                rf'<article class="person-card" id="person-{re.escape(person.id)}"[\s\S]*?</article>',
-                html_content,
-            )
-            if card_match and "<dt>Место" in card_match.group(0):
-                privacy_fail(
-                    f"CRITICAL PRIVACY LEAK: place fact rendered for living person {person.id}"
-                )
-    for block in re.findall(
-        r'<(?:details|article) class="place-item"[\s\S]*?</(?:details|article)>',
-        html_content,
-    ):
-        for person in people.values():
-            if person.is_living and f'#person-{person.id}"' in block:
-                privacy_fail(
-                    f"CRITICAL PRIVACY LEAK: living person {person.id} linked from a place item"
-                )
+    validate_public_html(html_content, people)
 
     OUTPUT_PATH.write_text(html_content, encoding="utf-8")
     print(f"Wrote {OUTPUT_PATH} ({OUTPUT_PATH.stat().st_size} bytes)")

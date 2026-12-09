@@ -530,9 +530,17 @@ def _validate(data: dict[str, Any], path: Path) -> None:
         if raw.get("father") and raw.get("father") == raw.get("mother"):
             fail(f"персона {pid}: отец и мать — один и тот же id.")
 
+    explicit_pairs: set[tuple[str, str]] = set()
     for index, fam in enumerate(data.get("families") or [], 1):
         if not isinstance(fam, dict):
             fail(f"семья №{index} — не словарь.")
+        pair = (fam.get("husb") or "", fam.get("wife") or "")
+        if pair in explicit_pairs:
+            fail(
+                f"семья №{index}: повторяется пара супругов "
+                f"({pair[0] or 'пусто'}, {pair[1] or 'пусто'})."
+            )
+        explicit_pairs.add(pair)
         for role in ("husb", "wife"):
             ref = fam.get(role) or ""
             if ref and ref not in seen:
@@ -541,21 +549,32 @@ def _validate(data: dict[str, Any], path: Path) -> None:
             if child not in seen:
                 fail(f"семья №{index}: ребёнок «{child}» не найден среди персон.")
 
-    # A person must not be their own ancestor.
+    # Parent links form a directed graph. Detect cycles on both parent edges,
+    # including cycles that do not lead back to the node where traversal began.
     parents: dict[str, tuple[str, str]] = {
         raw["id"]: (raw.get("father") or "", raw.get("mother") or "") for raw in persons
     }
+    state: dict[str, int] = {}
+    path: list[str] = []
+
+    def visit(pid: str) -> None:
+        status = state.get(pid, 0)
+        if status == 1:
+            start = path.index(pid)
+            cycle = " → ".join(path[start:] + [pid])
+            fail(f"цикл в ссылках отец/мать: {cycle}.")
+        if status == 2:
+            return
+        state[pid] = 1
+        path.append(pid)
+        for parent in parents[pid]:
+            if parent:
+                visit(parent)
+        path.pop()
+        state[pid] = 2
+
     for pid in parents:
-        current, steps = pid, 0
-        while steps <= len(parents):
-            father, mother = parents.get(current, ("", ""))
-            nxt = father or mother
-            if not nxt:
-                break
-            if nxt == pid:
-                fail(f"персона {pid} — цикл в ссылках отец/мать.")
-            current = nxt
-            steps += 1
+        visit(pid)
 
 
 def load_family(path: Path) -> tuple[dict[str, Person], dict[str, Family], dict[str, Any]]:
