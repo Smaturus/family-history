@@ -39,7 +39,11 @@ function syncOverHero() {
     return;
   }
   var rect = heroEl.getBoundingClientRect();
-  document.body.classList.toggle('over-hero', rect.bottom > cachedNavH + 8);
+  // Прозрачный nav — только пока hero прижат к верху viewport (запас 24px).
+  // Как только полоса уходит под скролл, nav возвращается к solid-стилям
+  // до того, как заголовок hero доедет до меню (padding hero сверху —
+  // navh + 44…56px). Высота nav здесь не участвует: --navh не «дышит».
+  document.body.classList.toggle('over-hero', rect.top > -24);
 }
 
 function treeDetailLevel(scale) {
