@@ -1,47 +1,14 @@
 """Page structure: navigation, hero section, family sections and legacy wrappers."""
 from __future__ import annotations
 
-import html
-import json
-import math
-import random
-import re
-import sys
-from collections import Counter
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-import yaml
 
-from parse_data import (
-    Family,
-    Person,
-    canonical_place,
-    counted,
-    direct_lines,
-    format_date,
-    genitive_given_name,
-    load_family,
-    plural,
-    stats,
-    year_only,
-)
+from parse_data import (Person, format_date,)
 
-from build_common import ROOT, DATA_PATH, CONTENT_PATH, OUTPUT_PATH, CSS, SEARCH_JS, esc
+from build_common import esc
 
-from build_people import (
-    FamilyContext,
-    UNKNOWN_SURNAME_LABEL,
-    _render_related_links,
-    index_entry_name,
-    index_sort_key,
-    public_birth_place,
-    public_death_place,
-    public_life_brief,
-    public_residence,
-    surname_index_letter,
-)
+from build_people import (UNKNOWN_SURNAME_LABEL, render_related_links, index_entry_name, index_sort_key, public_birth_place, public_death_place, public_life_brief, public_residence, surname_index_letter,)
 
 
 # Master artwork stays in the repo; published hero uses optimized derivatives
@@ -94,13 +61,6 @@ def paragraphs_html(paragraphs: list[str]) -> str:
     return "".join(f"<p>{rich(paragraph)}</p>" for paragraph in paragraphs)
 
 
-def chain_text(people: list[Person]) -> str:
-    return " → ".join(
-        f"<b>{esc(p.surname)} {esc(p.name.split()[0] if p.name else '')}</b> ({esc(p.public_years)})"
-        for p in people
-    )
-
-
 def branch_card(
     branch: dict[str, Any],
     tree_href: str = "",
@@ -115,98 +75,6 @@ def branch_card(
         f'<article class="card"><div class="tag">{esc(branch["tag"])}</div>'
         f'<h3>{esc(branch["title"])}</h3>{basis}{body}{link}</article>'
     )
-
-
-def published_places(database: dict[str, Any]) -> Counter[str]:
-    """Place counts of the lost export, published verbatim on the site."""
-    return Counter({entry["name"]: entry["count"] for entry in database.get("places", [])})
-
-
-def build_places_html(places_content: dict[str, Any], place_counts: Counter[str]) -> str:
-    """Render geography cards from aggregated place counts."""
-    place_notes = places_content["notes"]
-    place_default = places_content["default_note"]
-    return "".join(
-        f'<div class="card"><div class="tag">{esc(places_content["card_tag_prefix"])} '
-        f'{counted(count, ("запись", "записи", "записей"))}</div><h4>{esc(place)}</h4>'
-        f'<p>{esc(place_notes.get(place, place_default))}</p></div>'
-        for place, count in place_counts.most_common(9)
-    )
-
-
-def build_surnames_html(surnames_content: dict[str, Any], top_surnames: list[tuple[str, int]]) -> str:
-    """Render surname frequency cards."""
-    surname_notes = surnames_content["notes"]
-    surname_default = surnames_content["default_note"]
-    return "".join(
-        f'<div class="card"><h4>{esc(name)}</h4>'
-        f'<p>{esc(surname_notes.get(name, surname_default))}</p>'
-        f'<div class="mini">{counted(count, ("носитель", "носителя", "носителей"))} {esc(surnames_content["count_suffix"])}</div></div>'
-        for name, count in top_surnames[:10]
-    )
-
-
-def build_timeline_html(
-    timeline_content: dict[str, Any],
-    timeline_people: list[Person],
-    root_id: str,
-) -> str:
-    """Render generation timeline items."""
-    timeline_html = ""
-    for i, person in enumerate(timeline_people):
-        me = " me" if person.id == root_id else ""
-        timeline_html += f"""
-      <div class="tl-item{me}">
-        <div class="tl-gen">{esc(timeline_content["generation_prefix"])} {len(timeline_people) - i} {esc(timeline_content["generation_suffix"])}</div>
-        <h3>{esc(person.label)}</h3>
-        <div class="yrs">{esc(person.public_years)}</div>
-        <p>{esc(person.public_place or timeline_content["place_fallback"])}</p>
-      </div>"""
-    return timeline_html
-
-
-def build_goals_html(
-    tree: dict[str, Any],
-    goals: list[tuple[Person, int]],
-    gen_names: dict[int, str],
-) -> str:
-    """Render search-goal rows for missing ancestors."""
-    goals_text = tree["goals"]
-    goals_html = ""
-    for i, (person, depth) in enumerate(goals, 1):
-        generation = gen_names.get(depth, f"{depth}{tree['generation_fallback_suffix']}")
-        place = person.public_place
-        if place:
-            hint = (
-                f'{goals_text["hint_known_place_prefix"]} {place}: '
-                f'{goals_text["hint_known_place_suffix"]}'
-            )
-        else:
-            hint = goals_text["hint_unknown_place"]
-        goals_html += f"""
-        <div class="goalrow"><div class="n">{i}</div><div>
-          <b>{esc(goals_text["title_prefix"])} {esc(person.display_name)}</b>
-          <p>{esc(person.public_years)} · {esc(generation)} {esc(goals_text["line_suffix"])} {esc(hint)}</p>
-          <div class="st">{esc(generation.capitalize())} {esc(goals_text["status_suffix"])}</div>
-        </div></div>"""
-    return goals_html
-
-
-def child_line_text(child: Person | None, meeting: dict[str, Any]) -> str:
-    """Meeting-section suffix for the focal child, if present."""
-    if child:
-        return f" {esc(genitive_given_name(child.name, child.sex))} ({esc(child.public_years)})"
-    return meeting["child_fallback"]
-
-
-def family_anchor_text(family: FamilyContext) -> str:
-    text = (
-        f"Семья: {family.root.short} ({family.root.public_years}) и "
-        f"{family.spouse.short} ({family.spouse.public_years})"
-    )
-    if family.child:
-        text += f"; общий ребёнок {family.child.short} ({family.child.public_years})"
-    return text + "."
 
 
 def render_document_start(meta_content: dict[str, Any], css: str) -> str:
@@ -309,209 +177,6 @@ def render_hero_section(hero: dict[str, Any]) -> str:
   </div>
 </header>
 
-"""
-
-
-def render_lines_section(
-    lines: dict[str, Any],
-    father_line: list[Person],
-    mother_line: list[Person],
-    skiba_father: list[Person],
-    skiba_mother: list[Person],
-) -> str:
-    """Four direct-line branch cards."""
-    line_cards = "".join(
-        line_branch_card(lines["branches"][key], chain_text(chain))
-        for key, chain in (
-            ("matyukhin_father", father_line[:5]),
-            ("astafyev_mother", mother_line[:4]),
-            ("skiba_father", skiba_father[:5]),
-            ("potashkin_mother", skiba_mother[:5]),
-        )
-    )
-    return f"""<section id="line">
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(lines["label"])}</div>
-      <h2>{esc(lines["title"])}</h2>
-      <p>{esc(lines["lead"])}</p>
-      <div class="hr"></div>
-    </div>
-    <div class="grid g2" style="margin-bottom:44px">
-      {line_cards}
-    </div>
-  </div>
-</section>
-
-"""
-
-
-def render_alekseevs_section(alekseevs: dict[str, Any]) -> str:
-    """Alekseev collateral branch cards."""
-    return f"""<section>
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(alekseevs["label"])}</div>
-      <h2>{esc(alekseevs["title"])}</h2>
-      <p>{rich(alekseevs["lead"])}</p>
-      <div class="hr"></div>
-    </div>
-    <div class="grid g2">
-      {alekseev_card(alekseevs["tatar"])}
-      {alekseev_card(alekseevs["donbass"])}
-    </div>
-  </div>
-</section>
-
-"""
-
-
-def render_timeline_section(timeline: dict[str, Any], timeline_html: str) -> str:
-    """Generation timeline section wrapper."""
-    return f"""<section class="alt" id="timeline">
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(timeline["label"])}</div>
-      <h2>{esc(timeline["title"])}</h2>
-      <p>{esc(timeline["lead"])}</p>
-      <div class="hr"></div>
-    </div>
-    <div class="tl">{timeline_html}
-    </div>
-  </div>
-</section>
-
-"""
-
-
-def render_surnames_section(surnames: dict[str, Any], surnames_html: str) -> str:
-    """Surname frequency section wrapper."""
-    return f"""<section id="surnames">
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(surnames["label"])}</div>
-      <h2>{esc(surnames["title"])}</h2>
-      <p>{esc(surnames["lead"])}</p>
-      <div class="hr"></div>
-    </div>
-    <div class="grid g2">{surnames_html}</div>
-  </div>
-</section>
-
-"""
-
-
-def render_places_section(places: dict[str, Any], places_html: str) -> str:
-    """Geography section wrapper."""
-    return f"""<section class="alt" id="places">
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(places["label"])}</div>
-      <h2>{esc(places["title"])}</h2>
-      <p>{esc(places["lead"])}</p>
-      <div class="hr"></div>
-    </div>
-    <div class="grid g3">{places_html}</div>
-  </div>
-</section>
-
-"""
-
-
-def render_meeting_section(
-    meeting: dict[str, Any],
-    root: Person,
-    spouse: Person,
-    child_suffix: str,
-    export_date: str,
-    st: dict[str, Any],
-) -> str:
-    """Marriage meeting point and living-family cards."""
-    return f"""<section>
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(meeting["label"])}</div>
-      <h2>{esc(meeting["title"])}</h2>
-      <p>{rich(meeting["lead_prefix"])} <b>{esc(root.short)}</b> ({esc(root.public_years)}) и <b>{esc(spouse.short)}</b> ({esc(spouse.public_years)}) {esc(meeting["lead_suffix"])}{child_suffix}.</p>
-      <div class="hr"></div>
-    </div>
-    <div class="grid g2">
-      <div class="card">
-        <div class="tag">{esc(meeting["living"]["tag"])}</div>
-        <h3>{esc(meeting["living"]["title"])}</h3>
-        <p>{rich(meeting["living"]["body"])}</p>
-      </div>
-      <div class="card">
-        <div class="tag">{esc(meeting["source"]["tag"])}</div>
-        <h3>{esc(meeting["source"]["title"])}</h3>
-        <p>{esc(meeting["source"]["intro_prefix"])} {esc(export_date)}: {counted(st['people'], ('человек', 'человека', 'человек'))}, {counted(st['families'], ('семейная запись', 'семейные записи', 'семейных записей'))}, {counted(st['with_death'], ('дата', 'даты', 'дат'))} {esc(meeting["source"]["intro_suffix"])}</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-"""
-
-
-def render_sources_section(sources: dict[str, Any], st: dict[str, Any]) -> str:
-    """Provenance, gaps, legend and archive guidance."""
-    provenance = sources["provenance"]
-    missing = sources["missing"]
-    legend = sources["legend"]
-    archives = sources["archives"]
-    return f"""<section class="src" id="sources">
-  <div class="wrap">
-      <div class="sect-head">
-      <div class="label">{esc(sources["label"])}</div>
-      <h2>{esc(sources["title"])}</h2>
-      <p>{rich(sources["lead"])}</p>
-      <div class="hr"></div>
-    </div>
-    <div class="grid g2">
-      <div class="scard">
-        <h3>{esc(provenance["title"])}</h3>
-        <ul>
-          <li>{rich(provenance["data_item"])}</li>
-          <li>{rich(provenance["copy_item"])}</li>
-        </ul>
-        <p style="margin:10px 0">{esc(provenance["birth_intro_prefix"])} {counted(st['people'], ('человека', 'человек', 'человек'))} {esc(provenance["birth_intro_middle"])} {st['with_birth']}. {esc(provenance["birth_intro_suffix"])}</p>
-        <ul>
-          <li>{rich(provenance["birth_buckets"]["full"])} — {counted(st['birth_full'], ('запись', 'записи', 'записей'))}</li>
-          <li>{rich(provenance["birth_buckets"]["year_only"])} — {st['birth_year_only']}; {esc(provenance["birth_buckets"]["month_year"])} — {st['birth_month_year']}</li>
-          <li>{rich(provenance["birth_buckets"]["qualified"])} — {st['birth_qualified']}: {esc(provenance["birth_buckets"]["qualified_note"])}</li>
-          <li>{rich(provenance["birth_buckets"]["missing"])} — {st['birth_missing']} {plural(st['birth_missing'], ('человек', 'человека', 'человек'))}</li>
-        </ul>
-      </div>
-      <div class="scard">
-        <h3>{esc(missing["title"])}</h3>
-        <p style="margin-bottom:10px">{rich(missing["intro"])}</p>
-        <ul>
-          <li><b>{counted(st['matched'], ('запись', 'записи', 'записей'))}</b> {esc(missing["match_suffix"])}</li>
-          <li>{rich(missing["match_caveat"])}</li>
-          <li>{esc(missing["no_archives"])}</li>
-        </ul>
-      </div>
-      <div class="scard">
-        <h3>{esc(legend["title"])}</h3>
-        <ul>
-          <li>{rich(legend["hypothesis"])}</li>
-          <li>{rich(legend["calculated_dates"])}</li>
-          <li>{rich(legend["dashed_card"])}</li>
-        </ul>
-      </div>
-      <div class="scard">
-        <h3>{esc(archives["title"])}</h3>
-        <ul>
-          <li>{rich(archives["mokroe"])}</li>
-          <li>{rich(archives["valday"])}</li>
-          <li>{rich(archives["chistopol"])}</li>
-          <li>{rich(archives["slavyanoserbsk"])}</li>
-          <li>{rich(archives["khimki"])}</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
 """
 
 
@@ -654,7 +319,7 @@ def render_family_sources(
                 f'<img src="{esc(item["image"]["src"])}" alt="{esc(item["image"]["alt"])}" '
                 'loading="lazy">'
             )
-        related = _render_related_links(item.get("people", []), people, published)
+        related = render_related_links(item.get("people", []), people, published)
         related_html = (
             f'<p class="document-related"><b>Связанные персоны:</b> {related}</p>'
             if related else ""
@@ -707,7 +372,7 @@ def render_family_places(
         )
         if living_only and not related_ids and not has_documents:
             continue
-        related = _render_related_links(related_ids, people, published)
+        related = render_related_links(related_ids, people, published)
         related_html = f'<p><b>Персоны:</b> {related}</p>' if related else ""
         document_links = " · ".join(
             f'<a href="#{esc(document_id)}">{esc(documents[document_id]["title"])}</a>'
@@ -731,28 +396,6 @@ def render_family_places(
       <div class="hr"></div>
     </div>
     <div class="place-list">{"".join(items)}</div>
-  </div>
-</section>
-
-"""
-
-
-def render_family_chronicle(section_key: str, chronicle: dict[str, Any]) -> str:
-    events = []
-    for event in chronicle["events"]:
-        place = f'<p>{esc(event["place"])}</p>' if event.get("place") else ""
-        events.append(
-            f'<div class="tl-item"><div class="tl-gen">{esc(event["date"])}</div>'
-            f'<h3>{esc(event["title"])}</h3>{place}</div>'
-        )
-    return f"""<section id="{esc(section_key)}-timeline">
-  <div class="wrap">
-    <div class="sect-head">
-      <div class="label">{esc(chronicle["label"])}</div>
-      <h2>{esc(chronicle["title"])}</h2>
-      <div class="hr"></div>
-    </div>
-    <div class="tl">{"".join(events)}</div>
   </div>
 </section>
 
@@ -783,7 +426,7 @@ def render_family_gallery(
             f'<span class="photo-details">{esc(photo["details"])}</span>'
             if photo.get("details") else ""
         )
-        related = _render_related_links(photo.get("people", []), people, published)
+        related = render_related_links(photo.get("people", []), people, published)
         related_html = (
             f'<span class="photo-related"><b>Связанные персоны:</b> {related}</span>'
             if related else ""

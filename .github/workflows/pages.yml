@@ -1,8 +1,13 @@
 name: Publish static site to gh-pages
 
+# Публикация только после зелёного CI «CI build smoke test». index.html
+# забирается из SHA коммита, на котором CI прошёл (head_sha), — не из
+# плавающего HEAD master. Сборку из фикстуры, которую делает ci.yml в своём
+# workspace, эта джоба не использует: публикуется закоммиченный index.html.
 on:
-  push:
-    branches: [master]
+  workflow_run:
+    workflows: ["CI build smoke test"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -14,10 +19,16 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Иначе зелёный pull request выложил бы свой SHA в gh-pages.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master'
     steps:
-      - name: Checkout master
+      - name: Checkout the commit CI passed
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
       - name: Configure git identity
@@ -66,5 +77,7 @@ jobs:
                 ;;
             esac
           done < <(git ls-files)
-          git commit -m "Publish static site from ${GITHUB_SHA}"
+          # GITHUB_SHA при workflow_run указывает на последний коммит master,
+          # а не на проверенный CI head_sha; публикуем фактический checkout.
+          git commit -m "Publish static site from $(git rev-parse HEAD)"
           git push --force origin HEAD:gh-pages

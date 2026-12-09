@@ -9,6 +9,8 @@ import re
 import sys
 from typing import Any
 
+import yaml
+
 from build_common import ROOT, DATA_PATH, CONTENT_PATH, OUTPUT_PATH, CSS
 from build_content_validation import load_content
 from build_trees import render_pedigree_svg, person_search_text
@@ -17,7 +19,7 @@ from build_people import (
     published_photo_registry,
     section_person_ids,
     validate_photo_references,
-    _person_sort_key,
+    person_sort_key,
     svg_person_cards,
     public_search_records,
     render_person_index,
@@ -73,7 +75,7 @@ def build_html(
     for section_key, section in content["sections"].items():
         listed = [
             people[pid]
-            for pid in sorted(section_ids[section_key], key=lambda item: _person_sort_key(item, people))
+            for pid in sorted(section_ids[section_key], key=lambda item: person_sort_key(item, people))
         ]
         parts.append(render_family_hub(section_key, section, content["archive"]))
         parts.append(render_part_page(
@@ -192,24 +194,36 @@ def validate_inputs() -> None:
 
 def main() -> None:
     validate_inputs()
-    content = load_content()
+    # Узкий обработчик: ошибки редакционного content.yaml получают тот же
+    # формат «Ошибка: …» без трейсбека, что и ошибки family.yaml.
+    # fail() из parse_data здесь не годится: он подсказывает про
+    # data/family.yaml, а не про content/content.yaml.
+    # build_html() сознательно не оборачивается.
+    try:
+        content = load_content()
+    except (ValueError, yaml.YAMLError) as exc:
+        sys.exit(f"Ошибка: {exc}")
     people, families, meta = load_family(DATA_PATH)
     html_content = build_html(people, families, meta, content)
 
     # Post-build safety validation (P0 invariant check):
     # Ensure no exact birth dates or places of living people leaked into the generated HTML.
+    # Нарушения выводятся через sys.exit("Ошибка: …") — как остальные ошибки сборки.
+    def privacy_fail(message: str) -> None:
+        sys.exit(f"Ошибка: {message}")
+
     for person in people.values():
         if person.is_living:
             if person.birt and len(person.birt) > 4:
                 # If exact birth date exists (e.g. "17 APR 1971"), it must not be in the output
                 if person.birt in html_content:
-                    raise ValueError(f"CRITICAL PRIVACY LEAK: Exact birth date '{person.birt}' of living person {person.id} ({person.label}) leaked into generated HTML!")
+                    privacy_fail(f"CRITICAL PRIVACY LEAK: Exact birth date '{person.birt}' of living person {person.id} ({person.label}) leaked into generated HTML!")
                 # Also check common formatted variations of exact dates to be safe
                 formatted = format_date(person.birt)
                 if formatted and len(formatted) > 4 and formatted in html_content:
-                    raise ValueError(f"CRITICAL PRIVACY LEAK: Formatted birth date '{formatted}' of living person {person.id} ({person.label}) leaked into generated HTML!")
+                    privacy_fail(f"CRITICAL PRIVACY LEAK: Formatted birth date '{formatted}' of living person {person.id} ({person.label}) leaked into generated HTML!")
             if person.birt_plac and person.public_place:
-                raise ValueError(
+                privacy_fail(
                     f"CRITICAL PRIVACY LEAK: public_place is not empty for living person {person.id}"
                 )
             card_match = re.search(
@@ -217,7 +231,7 @@ def main() -> None:
                 html_content,
             )
             if card_match and "<dt>Место" in card_match.group(0):
-                raise ValueError(
+                privacy_fail(
                     f"CRITICAL PRIVACY LEAK: place fact rendered for living person {person.id}"
                 )
     for block in re.findall(
@@ -226,7 +240,7 @@ def main() -> None:
     ):
         for person in people.values():
             if person.is_living and f'#person-{person.id}"' in block:
-                raise ValueError(
+                privacy_fail(
                     f"CRITICAL PRIVACY LEAK: living person {person.id} linked from a place item"
                 )
 

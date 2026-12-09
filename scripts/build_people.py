@@ -1,34 +1,15 @@
 """Person cards, public search index and person/place facts."""
 from __future__ import annotations
 
-import html
 import json
-import math
-import random
 import re
-import sys
-from collections import Counter
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-import yaml
 
-from parse_data import (
-    Family,
-    Person,
-    canonical_place,
-    counted,
-    direct_lines,
-    format_date,
-    genitive_given_name,
-    load_family,
-    plural,
-    stats,
-    year_only,
-)
+from parse_data import (Family, Person, canonical_place, fail, format_date, year_only,)
 
-from build_common import ROOT, DATA_PATH, CONTENT_PATH, OUTPUT_PATH, CSS, SEARCH_JS, esc
+from build_common import esc
 
 from build_trees import person_search_text
 
@@ -49,8 +30,19 @@ def resolve_family_context(
 ) -> FamilyContext:
     """Resolve the focal family from the root person id (family.yaml: root)."""
     root = people[root_id]
+    if not root.fams:
+        fail(
+            f"у корневой персоны {root_id} нет ни одной семьи — "
+            "нельзя построить супруга и общий ребёнок."
+        )
+    # Первая семья по порядку записи; порядок браков не меняется.
     spouse_fam = families[root.fams[0]]
     spouse_id = spouse_fam.wife if spouse_fam.husb == root_id else spouse_fam.husb
+    if not spouse_id or spouse_id not in people:
+        fail(
+            f"у семьи {spouse_fam.id} корневой персоны {root_id} нет второго супруга — "
+            "нельзя построить пару древ."
+        )
     spouse = people[spouse_id]
     children = [people[c] for c in spouse_fam.chil if c in people]
     child = children[0] if children else None
@@ -151,7 +143,7 @@ def sibling_ids(
     return found
 
 
-def _person_sort_key(pid: str, people: dict[str, Person]) -> tuple[str, str]:
+def person_sort_key(pid: str, people: dict[str, Person]) -> tuple[str, str]:
     """Sort relative lists by the card reading order, then stable id."""
     person = people[pid]
     return (person.display_name.casefold(), person.id)
@@ -389,7 +381,7 @@ def _render_related_people(
             for _, pid in sorted(indexed, key=lambda item: _birth_sort_key(people[item[1]], item[0]))
         ]
     else:
-        ordered_ids = sorted(unique_ids, key=lambda item: _person_sort_key(item, people))
+        ordered_ids = sorted(unique_ids, key=lambda item: person_sort_key(item, people))
 
     items = []
     for pid in ordered_ids:
@@ -410,14 +402,14 @@ def _render_related_people(
     return f'<ul class="person-relatives">{"".join(items)}</ul>'
 
 
-def _render_related_links(
+def render_related_links(
     ids: list[str],
     people: dict[str, Person],
     published: set[str],
 ) -> str:
     links = []
     available = {pid for pid in ids if pid in published}
-    for pid in sorted(available, key=lambda item: _person_sort_key(item, people)):
+    for pid in sorted(available, key=lambda item: person_sort_key(item, people)):
         links.append(f'<a href="#person-{esc(pid)}">{esc(people[pid].display_name)}</a>')
     return " · ".join(links)
 
@@ -505,7 +497,19 @@ def render_person_card(
             continue
         editorial_facts.append(_render_fact(label, esc(place)))
     spouse_ids = [pid for pid in _spouse_ids(person, families) if pid in people]
-    spouse_label = "Супруг" if len(spouse_ids) == 1 else "Супруги"
+    # One spouse: the label follows the SPOUSE's sex (a man's wife is «Супруга»).
+    # Unknown or empty sex keeps a neutral form. Zero and 2+ stay plural; zero
+    # prints nothing because the related-people list is empty.
+    if len(spouse_ids) == 1:
+        spouse_sex = people[spouse_ids[0]].sex if spouse_ids[0] in people else ""
+        if spouse_sex == "M":
+            spouse_label = "Супруг"
+        elif spouse_sex == "F":
+            spouse_label = "Супруга"
+        else:
+            spouse_label = "Супруг(а)"
+    else:
+        spouse_label = "Супруги"
     photo_figures = render_person_photo_figures(photos)
     photo_facts = _render_fact("Фото", f'<div class="person-photos">{photo_figures}</div>' if photo_figures else "")
     married_name = content.get("person_married_names", {}).get(person.id, "")
@@ -570,7 +574,7 @@ def render_person_cards_page(
     place_facts = editorial_place_facts(content, published)
     photo_registry = published_photo_registry(content)
     cards = []
-    for pid in sorted(membership, key=lambda item: _person_sort_key(item, people)):
+    for pid in sorted(membership, key=lambda item: person_sort_key(item, people)):
         associated = [
             photo for photo in photo_registry.values() if pid in photo.get("people", [])
         ]
@@ -617,7 +621,7 @@ def public_search_records(
     non-public dates are not copied into the index.
     """
     records = []
-    for pid in sorted(membership, key=lambda item: _person_sort_key(item, people)):
+    for pid in sorted(membership, key=lambda item: person_sort_key(item, people)):
         person = people[pid]
         sections = [{"key": key, "title": title} for key, title in membership[pid]]
         trees = []

@@ -15,7 +15,7 @@ import yaml
 
 import pytest
 
-from build_people import _birth_sort_key, _person_sort_key, index_entry_name, index_sort_key, surname_index_letter  
+from build_people import _birth_sort_key, person_sort_key, index_entry_name, index_sort_key, surname_index_letter  
 from build_site import person_search_text, public_life_brief, recorded_alternate_surnames
 from parse_data import Person, direct_lines, format_date, load_family, year_only
 
@@ -34,7 +34,7 @@ def test_person_list_sorts_by_visible_display_name():
         "f1": Person(id="f1", givn="Александра", surn="Матюхина", sex="F", deceased=True),
         "m2": Person(id="m2", givn="Борис", surn="Матюхин", sex="M", deceased=True),
     }
-    ordered = sorted(people, key=lambda pid: _person_sort_key(pid, people))
+    ordered = sorted(people, key=lambda pid: person_sort_key(pid, people))
     assert [people[pid].display_name for pid in ordered] == [
         "Александра Матюхина",
         "Андрей Матюхин",
@@ -695,8 +695,15 @@ def test_person_card_compact_relatives_child_order_and_navigation(tmp_path):
     assert "function restoreNavSearchResults(" in html
 
     one_spouse = html.split('id="person-t04"', 1)[1].split("</article>", 1)[0]
-    assert "<dt>Супруг</dt>" in one_spouse
+    # Метка берётся от пола супруга: у t04 (M) жена t05 (F) — «Супруга».
+    assert "<dt>Супруга</dt>" in one_spouse
+    assert "<dt>Супруг</dt>" not in one_spouse
     assert "<dt>Супруги</dt>" not in one_spouse
+    # У t05 (F) супруг t04 (M) — «Супруг»; проверка обеих карточек отсекает
+    # ветку «всем ставить „Супруга“».
+    other_spouse = html.split('id="person-t05"', 1)[1].split("</article>", 1)[0]
+    assert "<dt>Супруг</dt>" in other_spouse
+    assert "<dt>Супруга</dt>" not in other_spouse
 
 
 def test_public_search_index_links_cards_and_keeps_private_fields_out(tmp_path):
@@ -854,6 +861,19 @@ def test_tree_detail_levels_hide_dates_before_given_names(tmp_path):
 def test_build_fails_cleanly_without_data(tmp_path):
     """Нет data/family.yaml → exit 1, понятное сообщение, без трейсбека."""
     code, log, _ = build_in_tmp(tmp_path, with_data=False)
+    assert code == 1
+    assert "Ошибка" in log
+    assert "Traceback" not in log
+
+
+def test_build_fails_cleanly_with_broken_content(tmp_path):
+    """Испорченный content/content.yaml → exit 1, «Ошибка: …», без трейсбека.
+
+    Ошибки редакционного слоя выходят в том же формате, что и ошибки
+    data/family.yaml, — через sys.exit в build_site.main(), без трейсбека
+    ValueError/yaml.YAMLError из load_content().
+    """
+    code, log, _ = build_in_tmp(tmp_path, content={"meta": {"title": "Тест"}})
     assert code == 1
     assert "Ошибка" in log
     assert "Traceback" not in log

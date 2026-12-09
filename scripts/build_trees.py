@@ -1,34 +1,13 @@
 """Ancestor chart (pedigree SVG) rendering and search-text helpers."""
 from __future__ import annotations
 
-import html
-import json
-import math
-import random
 import re
-import sys
-from collections import Counter
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-import yaml
 
-from parse_data import (
-    Family,
-    Person,
-    canonical_place,
-    counted,
-    direct_lines,
-    format_date,
-    genitive_given_name,
-    load_family,
-    plural,
-    stats,
-    year_only,
-)
+from parse_data import (Family, Person,)
 
-from build_common import ROOT, DATA_PATH, CONTENT_PATH, OUTPUT_PATH, CSS, SEARCH_JS, esc
+from build_common import esc
 
 
 STATUS_BADGE_W = {"ok": 100, "hyp": 74, "q": 86}
@@ -53,50 +32,6 @@ def count_generations(pid: str, people: dict[str, Person], families: dict[str, F
             break
         current = parent
     return depth
-
-
-def missing_parent_goals(
-    root_ids: list[str],
-    people: dict[str, Person],
-    families: dict[str, Family],
-    limit: int = 9,
-) -> list[tuple[Person, int]]:
-    """Gaps in the direct ancestor line only — closest generations first.
-
-    One entry per person, whether the father, the mother or both are unknown.
-    """
-    goals: list[tuple[Person, int]] = []
-    seen: set[str] = set()
-
-    def walk(pid: str, depth: int) -> None:
-        if pid in seen or pid not in people:
-            return
-        seen.add(pid)
-        person = people[pid]
-        family = families.get(person.famc) if person.famc else None
-
-        if family is None:
-            if depth > 0:
-                goals.append((person, depth))
-            return
-
-        if not family.husb or not family.wife:
-            goals.append((person, depth))
-
-        for parent in (family.husb, family.wife):
-            if parent:
-                walk(parent, depth + 1)
-
-    for root_id in root_ids:
-        walk(root_id, 0)
-
-    goals.sort(key=lambda item: (item[1], item[0].surname))
-    return goals[:limit]
-
-
-def generation_names(content: dict[str, Any]) -> dict[int, str]:
-    raw = content["tree"]["generation_names"]
-    return {int(key): value for key, value in raw.items()}
 
 
 def status_labels(content: dict[str, Any]) -> dict[str, str]:

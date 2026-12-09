@@ -1,34 +1,10 @@
 """Inlined page script (routing, search, tree pan/zoom) plus assets/search.js."""
 from __future__ import annotations
 
-import html
-import json
-import math
-import random
-import re
-import sys
-from collections import Counter
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
 
-import yaml
 
-from parse_data import (
-    Family,
-    Person,
-    canonical_place,
-    counted,
-    direct_lines,
-    format_date,
-    genitive_given_name,
-    load_family,
-    plural,
-    stats,
-    year_only,
-)
 
-from build_common import ROOT, DATA_PATH, CONTENT_PATH, OUTPUT_PATH, CSS, SEARCH_JS, esc
+from build_common import SEARCH_JS
 
 
 def render_page_script() -> str:

@@ -499,7 +499,7 @@ def _validate(data: dict[str, Any], path: Path) -> None:
         seen.add(pid)
         if not (raw.get("name") or raw.get("surname")):
             fail(f"{where} — нет ни имени, ни фамилии.")
-        status = raw.get("status", "hyp")
+        status = raw.get("status", "ok")
         if status not in ALLOWED_STATUS:
             fail(f"{where} — статус «{status}»; допустимо {' / '.join(sorted(ALLOWED_STATUS))}.")
 
