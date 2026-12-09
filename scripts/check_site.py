@@ -12,6 +12,18 @@ from build_site import OUTPUT_PATH, build_html, validate_inputs, validate_public
 from parse_data import load_family
 
 
+def validate_editorial_person_ids(content: dict, people: dict) -> None:
+    """Ensure local editorial person keys refer to records in family.yaml."""
+    known_ids = set(people)
+    for field in ("person_biographies", "person_married_names"):
+        unknown = sorted(set(content.get(field, {})) - known_ids)
+        if unknown:
+            raise ValueError(
+                f"Неизвестные id персон в content/content.yaml ({field}): "
+                + ", ".join(unknown)
+            )
+
+
 def main() -> int:
     validate_inputs()
     try:
@@ -21,6 +33,11 @@ def main() -> int:
         return 1
 
     people, families, meta = load_family(DATA_PATH)
+    try:
+        validate_editorial_person_ids(content, people)
+    except ValueError as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
+        return 1
     generated = build_html(people, families, meta, content)
     validate_public_html(generated, people)
     committed = OUTPUT_PATH.read_text(encoding="utf-8")

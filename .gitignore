@@ -6,6 +6,7 @@ __pycache__/
 # Тестовые временные каталоги pytest (tmp_path/basetemp) не публикуются.
 .pytest_cache/
 pytest-of-*/
+.pytest-run-*/
 .Python
 .venv/
 venv/
